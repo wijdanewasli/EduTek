@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 namespace App\Entity;
-
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use App\Repository\MatiereRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -39,7 +40,19 @@ class Matiere
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
     private ?Filiere $filiere = null;
+    /** @var Collection<int, Note> */
+    #[ORM\OneToMany(mappedBy: 'matiere', targetEntity: Note::class)]
+    private Collection $notes;
 
+    /** @var Collection<int, Seance> */
+    #[ORM\OneToMany(mappedBy: 'matiere', targetEntity: Seance::class)]
+    private Collection $seances;
+
+    public function __construct()
+    {
+    $this->notes = new ArrayCollection();
+    $this->seances = new ArrayCollection();
+    }
     public function getId(): ?int { return $this->id; }
 
     public function getCode(): ?string { return $this->code; }

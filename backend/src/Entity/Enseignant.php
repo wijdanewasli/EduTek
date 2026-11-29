@@ -24,11 +24,15 @@ class Enseignant extends Utilisateur
      */
     #[ORM\OneToMany(mappedBy: 'enseignant', targetEntity: Stage::class)]
     private Collection $stagesEncadres;
+    /** @var Collection<int, Seance> */
+#[ORM\OneToMany(mappedBy: 'enseignant', targetEntity: Seance::class)]
+private Collection $seances;
 
     public function __construct()
     {
         parent::__construct();
         $this->stagesEncadres = new ArrayCollection();
+        $this->seances = new ArrayCollection();
     }
 
     public function getRoles(): array

@@ -1,7 +1,8 @@
 <?php
 
 namespace App\Entity;
-
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use App\Repository\UtilisateurRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
@@ -44,10 +45,24 @@ abstract class Utilisateur implements UserInterface, PasswordAuthenticatedUserIn
 
     #[ORM\Column]
     protected bool $actif = true;
+    /** @var Collection<int, Annonce> */
+#[ORM\OneToMany(mappedBy: 'auteur', targetEntity: Annonce::class)]
+protected Collection $annonces;
+
+/** @var Collection<int, Message> */
+#[ORM\OneToMany(mappedBy: 'expediteur', targetEntity: Message::class)]
+protected Collection $messagesEnvoyes;
+
+/** @var Collection<int, Message> */
+#[ORM\OneToMany(mappedBy: 'destinataire', targetEntity: Message::class)]
+protected Collection $messagesRecus;
 
     public function __construct()
     {
         $this->dateCreation = new \DateTimeImmutable();
+        $this->annonces = new ArrayCollection();
+        $this->messagesEnvoyes = new ArrayCollection();
+        $this->messagesRecus = new ArrayCollection();
     }
 
     abstract public function getRoles(): array;

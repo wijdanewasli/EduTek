@@ -34,10 +34,18 @@ class Classe
     /** @var Collection<int, Etudiant> */
     #[ORM\OneToMany(targetEntity: Etudiant::class, mappedBy: 'classe')]
     private Collection $etudiants;
+    /** @var Collection<int, Annonce> */
+#[ORM\OneToMany(mappedBy: 'classe', targetEntity: Annonce::class)]
+private Collection $annonces;
+    /** @var Collection<int, Seance> */
+#[ORM\OneToMany(mappedBy: 'classe', targetEntity: Seance::class)]
+private Collection $seances;
 
     public function __construct()
     {
         $this->etudiants = new ArrayCollection();
+        $this->annonces = new ArrayCollection();
+        $this->seances = new ArrayCollection();
     }
 
     public function ajouterEtudiant(Etudiant $etudiant): static

@@ -50,11 +50,14 @@ class Cours
     #[ORM\OneToMany(mappedBy: 'cours', targetEntity: Chapitre::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[ORM\OrderBy(['ordre' => 'ASC'])]
     private Collection $chapitres;
-
+    /** @var Collection<int, Quiz> */
+#[ORM\OneToMany(mappedBy: 'cours', targetEntity: Quiz::class)]
+private Collection $quizzes;
     public function __construct()
     {
         $this->dateCreation = new \DateTimeImmutable();
         $this->chapitres = new ArrayCollection();
+        $this->quizzes = new ArrayCollection();
     }
 
     public function getId(): ?int { return $this->id; }

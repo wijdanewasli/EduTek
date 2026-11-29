@@ -24,10 +24,15 @@ class AnneeAcademique
     #[ORM\Column]
     private bool $courante = false;
 
+    /** @var Collection<int, Note> */
+    #[ORM\OneToMany(mappedBy: 'annee', targetEntity: Note::class)]
+    private Collection $notes;
+
     public function __construct()
     {
         $this->dateDebut = new \DateTimeImmutable();
         $this->dateFin = new \DateTimeImmutable('+1 year');
+        $this->notes = new ArrayCollection();
     }
 
     public function activer(): void { $this->courante = true; }

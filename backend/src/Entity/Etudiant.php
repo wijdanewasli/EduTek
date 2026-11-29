@@ -42,7 +42,40 @@ class Etudiant extends Utilisateur
      */
     #[ORM\OneToMany(mappedBy: 'etudiant', targetEntity: Stage::class)]
     private Collection $stages;
+    /** @var Collection<int, LignePresence> */
+#[ORM\OneToMany(mappedBy: 'etudiant', targetEntity: LignePresence::class)]
+private Collection $lignesPresence;
 
+/** @var Collection<int, Note> */
+#[ORM\OneToMany(mappedBy: 'etudiant', targetEntity: Note::class)]
+private Collection $notes;
+
+/** @var Collection<int, TentativeQuiz> */
+#[ORM\OneToMany(mappedBy: 'etudiant', targetEntity: TentativeQuiz::class)]
+private Collection $tentativesQuiz;
+    public function __construct()
+{
+    parent::__construct();
+
+    $this->demandesDocuments = new ArrayCollection();
+    $this->demandesCertifications = new ArrayCollection();
+    $this->stages = new ArrayCollection();
+    $this->lignesPresence = new ArrayCollection();
+    $this->notes = new ArrayCollection();
+    $this->tentativesQuiz = new ArrayCollection();
+}
+    public function addStage(Stage $stage): static
+{
+    if (!$this->stages->contains($stage)) {
+        $this->stages->add($stage);
+
+        if ($stage->getEtudiant() !== $this) {
+            $stage->setEtudiant($this);
+        }
+    }
+
+    return $this;
+}
     public function getRoles(): array { return ['ROLE_ETUDIANT', 'ROLE_USER']; }
 
     /**
