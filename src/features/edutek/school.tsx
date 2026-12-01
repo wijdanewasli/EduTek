@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useEduTek, type DocRequest, type CertRequest, type Internship } from './store';
 import { documentTypes, type RequestStatus, type Role } from './domain';
 import { PageTitle, Field, Select, Status, Table, ModalForm, Empty } from './ui';
+import { createDemande, updateDemande } from '@/lib/scolarite-api';
 
 const tone = (s: string) => (s === 'Validée' || s === 'Validé' ? 'primary' : s === 'Refusée' || s === 'À corriger' ? 'destructive' : s === 'En cours' || s === 'Déposé' ? 'accent' : 'muted');
 const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
@@ -25,12 +26,12 @@ export function Scolarite({ role }: { role: Role }) {
     <PageTitle title="Scolarité & documents" subtitle={role === 'etudiant' ? 'Demandez vos attestations administratives et suivez leur traitement.' : 'Traitez les demandes de documents des étudiants.'} action={role === 'etudiant' && <Button onClick={() => setOpen(true)}><Plus />Nouvelle demande</Button>} />
     {role === 'etudiant' && <div className="mb-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{documentTypes.map(d => <button key={d} onClick={() => { setType(d); setOpen(true); }} className="flex items-start gap-2 rounded-lg border bg-card p-3 text-start text-xs font-medium hover:border-primary"><FileText size={16} className="shrink-0 text-primary" />{d}</button>)}</div>}
     {list.length ? <Table headers={[...(role === 'admin' ? ['Étudiant'] : []), 'Document', 'Exemplaires', 'Date', 'Statut', 'Réponse de l’administration', ...(role === 'admin' ? [''] : [])]}>{list.map(r => <tr key={r.id}>{role === 'admin' && <td className="font-medium">{r.student}</td>}<td>{r.type}<p className="text-xs text-muted-foreground">{r.reason}</p></td><td>{r.copies}</td><td>{fmt(r.date)}</td><td><Status tone={tone(r.status)}>{r.status}</Status></td><td className="max-w-xs text-xs text-muted-foreground">{r.response ?? '—'}</td>{role === 'admin' && <td><Button size="sm" variant="outline" onClick={() => setEdit(r)}>Traiter</Button></td>}</tr>)}</Table> : <Empty text="Aucune demande pour le moment." />}
-    <ModalForm title="Demande de document" open={open} onClose={() => setOpen(false)} submit="Envoyer la demande" onSubmit={e => { e.preventDefault(); s.setDocRequests(v => [{ id: crypto.randomUUID(), student: me, type, copies, reason: reason || '—', date: new Date().toISOString(), status: 'En attente' }, ...v]); setOpen(false); setReason(''); toast.success('Demande envoyée à la scolarité'); }}>
+    <ModalForm title="Demande de document" open={open} onClose={() => setOpen(false)} submit="Envoyer la demande" onSubmit={e => { e.preventDefault(); createDemande(type, copies, reason || '—').then(list => { s.setDocRequests(list); toast.success('Demande envoyée à la scolarité'); }).catch(err => toast.error(err.message)); setOpen(false); setReason(''); }}>
       <Field label="Type de document"><Select label="Type de document" value={type} onChange={setType} options={[...documentTypes]} /></Field>
       <Field label="Nombre d’exemplaires"><Input type="number" min={1} max={5} value={copies} onChange={e => setCopies(Number(e.target.value))} /></Field>
       <Field label="Motif"><Input value={reason} onChange={e => setReason(e.target.value)} placeholder="Ex. dossier de bourse, visa…" /></Field>
     </ModalForm>
-    {edit && <ModalForm title={`Traiter — ${edit.type}`} open onClose={() => setEdit(null)} onSubmit={e => { e.preventDefault(); s.setDocRequests(v => v.map(r => r.id === edit.id ? edit : r)); setEdit(null); toast.success('Réponse envoyée à l’étudiant'); }}>
+    {edit && <ModalForm title={`Traiter — ${edit.type}`} open onClose={() => setEdit(null)} onSubmit={e => { e.preventDefault(); updateDemande(edit).then(list => { s.setDocRequests(list); toast.success('Réponse envoyée à l’étudiant'); }).catch(err => toast.error(err.message)); setEdit(null); }}>
       <p className="text-sm">{edit.student} · {edit.copies} exemplaire(s) · {edit.reason}</p>
       <Field label="Statut"><Select label="Statut" value={edit.status} onChange={v => setEdit({ ...edit, status: v as RequestStatus })} options={statuses} /></Field>
       <Field label="Réponse"><Textarea value={edit.response ?? ''} onChange={e => setEdit({ ...edit, response: e.target.value })} placeholder="Ex. document prêt à retirer le…" /></Field>
