@@ -8,6 +8,7 @@ import { useEduTek, type DocRequest, type CertRequest, type Internship } from '.
 import { documentTypes, type RequestStatus, type Role } from './domain';
 import { PageTitle, Field, Select, Status, Table, ModalForm, Empty } from './ui';
 import { createDemande, updateDemande } from '@/lib/scolarite-api';
+import { createCertification, updateCertification } from '@/lib/certifications-api';
 
 const tone = (s: string) => (s === 'Validée' || s === 'Validé' ? 'primary' : s === 'Refusée' || s === 'À corriger' ? 'destructive' : s === 'En cours' || s === 'Déposé' ? 'accent' : 'muted');
 const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
@@ -53,11 +54,11 @@ export function Certifications({ role }: { role: Role }) {
       {r.status === 'Validée' && r.examDate && <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-primary"><CalendarCheck size={16} />Passage le {fmtTime(r.examDate)}{r.room && ` · ${r.room}`}</p>}
       {role === 'admin' && <Button className="mt-4" size="sm" variant="outline" onClick={() => setEdit(r)}>Répondre / planifier</Button>}
     </article>) : <Empty text="Aucune demande de certification." />}</div>
-    <ModalForm title="Demande de passage" open={open} onClose={() => setOpen(false)} submit="Envoyer" onSubmit={e => { e.preventDefault(); s.setCertRequests(v => [{ id: crypto.randomUUID(), student: me, certificate: cert, motivation: motivation || '—', date: new Date().toISOString(), status: 'En attente' }, ...v]); setOpen(false); setMotivation(''); toast.success('Demande envoyée'); }}>
+    <ModalForm title="Demande de passage" open={open} onClose={() => setOpen(false)} submit="Envoyer" onSubmit={e => { e.preventDefault(); createCertification(cert, motivation || '—').then(list => { s.setCertRequests(list); toast.success('Demande envoyée'); }).catch(err => toast.error(err.message)); setOpen(false); setMotivation(''); }}>
       <Field label="Certification"><Select label="Certification" value={cert} onChange={setCert} options={certificates} /></Field>
       <Field label="Motivation"><Textarea value={motivation} onChange={e => setMotivation(e.target.value)} /></Field>
     </ModalForm>
-    {edit && <ModalForm title={`${edit.student} — ${edit.certificate}`} open onClose={() => setEdit(null)} onSubmit={e => { e.preventDefault(); s.setCertRequests(v => v.map(r => r.id === edit.id ? edit : r)); setEdit(null); toast.success('Réponse envoyée à l’étudiant'); }}>
+    {edit && <ModalForm title={`${edit.student} — ${edit.certificate}`} open onClose={() => setEdit(null)} onSubmit={e => { e.preventDefault(); updateCertification(edit).then(list => { s.setCertRequests(list); toast.success('Réponse envoyée à l’étudiant'); }).catch(err => toast.error(err.message)); setEdit(null); }}>
       <Field label="Statut"><Select label="Statut" value={edit.status} onChange={v => setEdit({ ...edit, status: v as RequestStatus })} options={statuses} /></Field>
       <Field label="Démarche à suivre"><Textarea value={edit.process ?? ''} onChange={e => setEdit({ ...edit, process: e.target.value })} placeholder="Pièces à fournir, frais, étapes…" /></Field>
       {edit.status === 'Validée' && <><Field label="Date et heure de passage"><Input type="datetime-local" required value={edit.examDate ?? ''} onChange={e => setEdit({ ...edit, examDate: e.target.value })} /></Field><Field label="Salle"><Input value={edit.room ?? ''} onChange={e => setEdit({ ...edit, room: e.target.value })} /></Field></>}
