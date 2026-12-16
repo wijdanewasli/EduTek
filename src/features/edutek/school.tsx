@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, FileText, Upload, CalendarCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,8 @@ import { useEduTek, type DocRequest, type CertRequest, type Internship } from '.
 import { documentTypes, type RequestStatus, type Role } from './domain';
 import { PageTitle, Field, Select, Status, Table, ModalForm, Empty } from './ui';
 import { createDemande, updateDemande } from '@/lib/scolarite-api';
-import { createCertification, updateCertification } from '@/lib/certifications-api';
+import { createCertification, updateCertification } from '@/lib/certifications-api';
+import { createStage, fetchSupervisors, reviewReport, saveDefense, submitReport } from '@/lib/stages-api';
 
 const tone = (s: string) => (s === 'Validée' || s === 'Validé' ? 'primary' : s === 'Refusée' || s === 'À corriger' ? 'destructive' : s === 'En cours' || s === 'Déposé' ? 'accent' : 'muted');
 const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
@@ -69,30 +70,35 @@ export function Certifications({ role }: { role: Role }) {
 export function Stages({ role }: { role: Role }) {
   const s = useEduTek(); const me = useMe();
   const [edit, setEdit] = useState<Internship | null>(null); const [declare, setDeclare] = useState(false);
-  const [form, setForm] = useState({ company: '', subject: '', supervisor: 'Amine Mansour', start: '', end: '' });
-  const list = role === 'etudiant' ? s.internships.filter(i => i.student === me) : role === 'enseignant' ? s.internships.filter(i => i.supervisor === (s.user?.name ?? s.profile.name)) : s.internships;
-  const update = (i: Internship) => s.setInternships(v => v.map(x => x.id === i.id ? i : x));
+  const [form, setForm] = useState({ company: '', subject: '', supervisor: '', start: '', end: '' });
+  const [teachers, setTeachers] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    if (role !== 'etudiant') return;
+    fetchSupervisors().then(t => { setTeachers(t); setForm(f => ({ ...f, supervisor: f.supervisor || t[0]?.name || '' })); }).catch(err => toast.error(err.message));
+  }, [role]);
+  const list = s.internships; // le serveur ne renvoie que les stages visibles pour ce rôle
+  const run = (p: Promise<Internship[]>, ok: string) => p.then(l => { s.setInternships(l); toast.success(ok); }).catch(err => toast.error(err.message));
   return <>
     <PageTitle title="Stages & soutenances" subtitle={role === 'etudiant' ? 'Déclarez votre stage, déposez votre rapport et consultez votre soutenance.' : role === 'enseignant' ? 'Suivez vos stagiaires, validez les rapports et notez les soutenances.' : 'Planifiez les soutenances et suivez les rapports de stage.'} action={role === 'etudiant' && <Button onClick={() => setDeclare(true)}><Plus />Déclarer un stage</Button>} />
     <div className="grid gap-4">{list.length ? list.map(i => <article key={i.id} className="rounded-lg border bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold text-primary">{i.company}</p><h2 className="mt-1 font-semibold">{i.subject}</h2><p className="mt-1 text-xs text-muted-foreground">{i.student} · Encadrant : {i.supervisor} · {fmt(i.start)} → {fmt(i.end)}</p></div><Status tone={tone(i.reportStatus)}>Rapport : {i.reportStatus}</Status></div>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <div className="rounded-md bg-muted p-3 text-sm"><p className="text-xs font-semibold">Espace de dépôt du rapport</p>{i.report ? <p className="mt-1 flex items-center gap-2"><FileText size={15} />{i.report} <span className="text-xs text-muted-foreground">· {fmt(i.reportDate)}</span></p> : <p className="mt-1 text-muted-foreground">Aucun rapport déposé.</p>}{i.feedback && <p className="mt-2 text-xs text-muted-foreground">Retour : {i.feedback}</p>}
-          {role === 'etudiant' && i.reportStatus !== 'Validé' && <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs font-medium"><Upload size={14} />{i.report ? 'Remplacer le rapport' : 'Déposer le rapport (PDF)'}<input type="file" accept=".pdf,.doc,.docx" className="sr-only" aria-label="Déposer le rapport" onChange={e => { const f = e.target.files?.[0]; if (f) { update({ ...i, report: f.name, reportDate: new Date().toISOString(), reportStatus: 'Déposé' }); toast.success('Rapport déposé'); } }} /></label>}
-          {role === 'enseignant' && i.report && <div className="mt-3 flex gap-2"><Button size="sm" onClick={() => { update({ ...i, reportStatus: 'Validé', feedback: 'Rapport validé pour la soutenance.' }); toast.success('Rapport validé'); }}>Valider</Button><Button size="sm" variant="outline" onClick={() => { update({ ...i, reportStatus: 'À corriger', feedback: 'Merci de revoir la partie conclusion et la bibliographie.' }); toast('Corrections demandées'); }}>Demander des corrections</Button></div>}
+          {role === 'etudiant' && i.reportStatus !== 'Validé' && <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs font-medium"><Upload size={14} />{i.report ? 'Remplacer le rapport' : 'Déposer le rapport (PDF)'}<input type="file" accept=".pdf,.doc,.docx" className="sr-only" aria-label="Déposer le rapport" onChange={e => { const f = e.target.files?.[0]; if (f) { run(submitReport(i.id, f.name), 'Rapport déposé'); } }} /></label>}
+          {role === 'enseignant' && i.report && <div className="mt-3 flex gap-2"><Button size="sm" onClick={() => { run(reviewReport(i.id, 'VALIDE', 'Rapport validé pour la soutenance.'), 'Rapport validé'); }}>Valider</Button><Button size="sm" variant="outline" onClick={() => { const fb = window.prompt('Commentaire pour l’étudiant', 'Merci de revoir la partie conclusion et la bibliographie.'); if (fb !== null) run(reviewReport(i.id, 'A_CORRIGER', fb), 'Corrections demandées'); }}>Demander des corrections</Button></div>}
         </div>
         <div className="rounded-md bg-muted p-3 text-sm"><p className="text-xs font-semibold">Soutenance</p>{i.defenseDate ? <><p className="mt-1 flex items-center gap-2 font-medium"><CalendarCheck size={15} className="text-primary" />{fmtTime(i.defenseDate)} · {i.defenseRoom}</p><p className="mt-1 text-xs text-muted-foreground">Jury : {i.jury}</p>{i.defenseGrade !== undefined && <p className="mt-1 font-semibold">Note : {i.defenseGrade}/20</p>}</> : <p className="mt-1 text-muted-foreground">Non planifiée.</p>}
-          {role !== 'etudiant' && <Button className="mt-3" size="sm" variant="outline" onClick={() => setEdit(i)}>{role === 'admin' ? 'Planifier la soutenance' : 'Noter la soutenance'}</Button>}
+          {(role === 'admin' || (role === 'enseignant' && i.defenseDate)) && <Button className="mt-3" size="sm" variant="outline" onClick={() => setEdit(i)}>{role === 'admin' ? 'Planifier la soutenance' : 'Noter la soutenance'}</Button>}
         </div>
       </div>
     </article>) : <Empty text="Aucun stage enregistré." />}</div>
-    <ModalForm title="Déclarer un stage" open={declare} onClose={() => setDeclare(false)} onSubmit={e => { e.preventDefault(); s.setInternships(v => [...v, { id: crypto.randomUUID(), student: me, ...form, reportStatus: 'Non déposé' }]); setDeclare(false); toast.success('Stage déclaré'); }}>
+    <ModalForm title="Déclarer un stage" open={declare} onClose={() => setDeclare(false)} onSubmit={e => { e.preventDefault(); const t = teachers.find(x => x.name === form.supervisor); if (!t) { toast.error('Choisissez un encadrant'); return; } run(createStage({ company: form.company, subject: form.subject, supervisorId: t.id, start: form.start, end: form.end }), 'Stage déclaré'); setDeclare(false); }}>
       <Field label="Entreprise"><Input required value={form.company} onChange={e => setForm({ ...form, company: e.target.value })} /></Field>
       <Field label="Sujet"><Input required value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} /></Field>
-      <Field label="Encadrant"><Select label="Encadrant" value={form.supervisor} onChange={v => setForm({ ...form, supervisor: v })} options={s.people.filter(p => p.role === 'enseignant').map(p => p.name)} /></Field>
+      <Field label="Encadrant"><Select label="Encadrant" value={form.supervisor} onChange={v => setForm({ ...form, supervisor: v })} options={teachers.map(t => t.name)} /></Field>
       <div className="grid grid-cols-2 gap-3"><Field label="Début"><Input type="date" required value={form.start} onChange={e => setForm({ ...form, start: e.target.value })} /></Field><Field label="Fin"><Input type="date" required value={form.end} onChange={e => setForm({ ...form, end: e.target.value })} /></Field></div>
     </ModalForm>
-    {edit && <ModalForm title={`Soutenance — ${edit.student}`} open onClose={() => setEdit(null)} onSubmit={e => { e.preventDefault(); update(edit); setEdit(null); toast.success('Soutenance enregistrée'); }}>
+    {edit && <ModalForm title={`Soutenance — ${edit.student}`} open onClose={() => setEdit(null)} onSubmit={e => { e.preventDefault(); run(saveDefense(edit, role as 'admin' | 'enseignant'), 'Soutenance enregistrée'); setEdit(null); }}>
       {role === 'admin' ? <><Field label="Date et heure"><Input type="datetime-local" required value={edit.defenseDate ?? ''} onChange={e => setEdit({ ...edit, defenseDate: e.target.value })} /></Field><Field label="Salle"><Input required value={edit.defenseRoom ?? ''} onChange={e => setEdit({ ...edit, defenseRoom: e.target.value })} /></Field><Field label="Jury"><Input required value={edit.jury ?? ''} onChange={e => setEdit({ ...edit, jury: e.target.value })} placeholder="Président, rapporteur, encadrant" /></Field></>
         : <Field label="Note de soutenance (/20)"><Input type="number" min={0} max={20} step={0.25} required value={edit.defenseGrade ?? ''} onChange={e => setEdit({ ...edit, defenseGrade: Number(e.target.value) })} /></Field>}
     </ModalForm>}
