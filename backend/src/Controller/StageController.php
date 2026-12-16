@@ -39,6 +39,20 @@ class StageController extends AbstractController
         return $this->json(['stages' => array_map([$this, 'serializeStage'], $stages)]);
     }
 
+    // ── GET /api/stages/options ────────────────────────────────────────────────
+
+    #[Route('/options', name: 'stage_options', methods: ['GET'])]
+    public function options(): JsonResponse
+    {
+        $enseignants = $this->em->getRepository(Enseignant::class)->findAll();
+
+        return $this->json(['enseignants' => array_map(static fn (Enseignant $e) => [
+            'id'     => $e->getId(),
+            'nom'    => $e->getNom(),
+            'prenom' => $e->getPrenom(),
+        ], $enseignants)]);
+    }
+
     // ── POST /api/stages ───────────────────────────────────────────────────────
 
     #[Route('', name: 'stage_create', methods: ['POST'])]
@@ -71,10 +85,10 @@ class StageController extends AbstractController
 
         $email = $data['email'] ?? null;
         if ($email !== null && (
-            !is_string($email)
-            || strlen($email) > 150
-            || ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false)
-        )) {
+                !is_string($email)
+                || strlen($email) > 150
+                || ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false)
+            )) {
             return $this->json(['error' => 'Adresse e-mail invalide.'], Response::HTTP_BAD_REQUEST);
         }
 
@@ -147,6 +161,49 @@ class StageController extends AbstractController
         return $this->json(['message' => 'Rapport soumis.', 'rapport' => $this->serializeRapport($rapport)]);
     }
 
+    // ── PATCH /api/stages/{id}/rapport ─────────────────────────────────────────
+
+    #[Route('/{id}/rapport', name: 'stage_rapport_review', methods: ['PATCH'])]
+    public function reviewRapport(string $id, #[CurrentUser] Utilisateur $user, Request $request): JsonResponse
+    {
+        $stage = $this->em->getRepository(Stage::class)->find($id);
+        if (!$stage) {
+            return $this->json(['error' => 'Stage introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+
+        if (!$user instanceof Enseignant || $stage->getEnseignant() !== $user) {
+            return $this->json(['error' => 'Accès non autorisé.'], Response::HTTP_FORBIDDEN);
+        }
+
+        $rapport = $stage->getRapportStage();
+        if (!$rapport) {
+            return $this->json(['error' => 'Aucun rapport déposé.'], Response::HTTP_CONFLICT);
+        }
+
+        $data = json_decode($request->getContent(), true);
+        if (!is_array($data)) {
+            return $this->json(['error' => 'Corps JSON invalide.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $statut = $data['statut'] ?? null;
+        if (!in_array($statut, ['VALIDE', 'A_CORRIGER'], true)) {
+            return $this->json(['error' => 'Statut invalide (VALIDE ou A_CORRIGER).'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $feedback = isset($data['feedback']) && is_string($data['feedback']) ? trim($data['feedback']) : '';
+
+        if ($statut === 'VALIDE') {
+            $rapport->valider();
+        } else {
+            $rapport->demanderCorrection();
+        }
+        $rapport->setFeedback($feedback);
+
+        $this->em->flush();
+
+        return $this->json(['message' => 'Rapport mis à jour.', 'rapport' => $this->serializeRapport($rapport)]);
+    }
+
     // ── POST /api/stages/{id}/soutenance ───────────────────────────────────────
 
     #[Route('/{id}/soutenance', name: 'stage_soutenance', methods: ['POST'])]
@@ -164,6 +221,35 @@ class StageController extends AbstractController
         $data = json_decode($request->getContent(), true);
         if (!is_array($data)) {
             return $this->json(['error' => 'Corps JSON invalide.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        // Un enseignant ne peut que saisir la note, et seulement pour ses propres stagiaires.
+        if ($user instanceof Enseignant) {
+            if ($stage->getEnseignant() !== $user) {
+                return $this->json(['error' => 'Accès non autorisé.'], Response::HTTP_FORBIDDEN);
+            }
+
+            $soutenance = $stage->getSoutenance();
+            if (!$soutenance) {
+                return $this->json(
+                    ['error' => 'La soutenance doit d’abord être planifiée par l’administration.'],
+                    Response::HTTP_CONFLICT
+                );
+            }
+
+            if (!isset($data['noteSur20']) || !is_numeric($data['noteSur20'])) {
+                return $this->json(['error' => 'La note doit être un nombre entre 0 et 20.'], Response::HTTP_BAD_REQUEST);
+            }
+
+            try {
+                $soutenance->saisirNote((float) $data['noteSur20']);
+            } catch (\InvalidArgumentException $exception) {
+                return $this->json(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
+            }
+
+            $this->em->flush();
+
+            return $this->json(['message' => 'Note enregistrée.', 'soutenance' => $this->serializeSoutenance($soutenance)]);
         }
 
         if (!isset($data['date']) || !is_string($data['date']) || trim($data['date']) === '') {
