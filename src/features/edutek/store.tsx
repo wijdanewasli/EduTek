@@ -4,6 +4,9 @@ import databaseImage from "@/assets/database.jpg";
 import webImage from "@/assets/web.jpg";
 import { useApiSync } from "@/lib/api-sync";
 import type { AttendanceStatus, Role, RequestStatus } from "./domain";
+import type { Seance } from "@/lib/seances-api";
+import type { NoteRow } from "@/lib/grades-api";
+import type { AttendanceSheet, PresenceLine } from "@/lib/presences-api";
 export type SessionUser = { id: string; email: string; role: Role; name: string };
 export type DocRequest = {
   id: string;
@@ -387,6 +390,10 @@ function useSampleState() {
   const [attendanceHistory, setAttendanceHistory] = useState<
     { date: string; session: string; values: Record<string, AttendanceStatus> }[]
   >([]);
+  const [seances, setSeances] = useState<Seance[]>([]);
+  const [presenceLines, setPresenceLines] = useState<PresenceLine[]>([]);
+  const [attendanceSheets, setAttendanceSheets] = useState<AttendanceSheet[]>([]);
+  const [noteRows, setNoteRows] = useState<NoteRow[]>([]);
   const [grades, setGrades] = useState([
     { subject: "Algorithmique", score: 15.5, coefficient: 3 },
     { subject: "Bases de données", score: 16, coefficient: 2 },
@@ -530,6 +537,10 @@ function useSampleState() {
     setInternships,
     setQuizzes,
     setAttendance,
+    setSeances,
+    setPresenceLines,
+    setAttendanceSheets,
+    setNoteRows,
     setAnnouncements,
     setMessages,
     setMessageContacts,
@@ -563,6 +574,14 @@ function useSampleState() {
     setAttendance,
     attendanceHistory,
     setAttendanceHistory,
+    seances,
+    setSeances,
+    presenceLines,
+    setPresenceLines,
+    attendanceSheets,
+    setAttendanceSheets,
+    noteRows,
+    setNoteRows,
     grades,
     setGrades,
     announcements,

@@ -160,6 +160,40 @@ class PresenceController extends AbstractController
         ], Response::HTTP_CREATED);
     }
 
+    // ── PATCH /api/presences/{id} (justification par l'étudiant) ──────────────
+
+    #[Route('/{id}', name: 'presences_justify', methods: ['PATCH'])]
+    public function justify(#[CurrentUser] Utilisateur $user, string $id, Request $request): JsonResponse
+    {
+        if (!$user instanceof Etudiant) {
+            return $this->json(['error' => 'Seuls les étudiants peuvent justifier une absence.'], Response::HTTP_FORBIDDEN);
+        }
+
+        $ligne = $this->em->getRepository(LignePresence::class)->find($id);
+        if (!$ligne || $ligne->getEtudiant() !== $user) {
+            return $this->json(['error' => 'Présence introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+
+        if (!in_array($ligne->getStatut(), [StatutPresence::ABSENT, StatutPresence::RETARD], true)) {
+            return $this->json(['error' => 'Seule une absence ou un retard peut être justifié.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $data  = json_decode($request->getContent(), true) ?? [];
+        $motif = trim((string) ($data['motif'] ?? ''));
+        if ($motif === '') {
+            return $this->json(['error' => 'Le motif est requis.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $ligne->setStatut(StatutPresence::JUSTIFIE);
+        $ligne->setMotif($motif);
+        $this->em->flush();
+
+        return $this->json([
+            'message'  => 'Justificatif enregistré.',
+            'presence' => ['id' => $ligne->getId(), 'statut' => $ligne->getStatut()->value, 'motif' => $ligne->getMotif()],
+        ]);
+    }
+
     // ── Serializer ─────────────────────────────────────────────────────────────
 
     private function serializeFiche(FichePresence $f): array

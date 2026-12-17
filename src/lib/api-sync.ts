@@ -10,6 +10,8 @@ import { fetchCourses } from "@/lib/courses-api";
 import { fetchGrades } from "@/lib/grades-api";
 import { fetchDemandes } from "@/lib/scolarite-api";
 import { fetchUsers } from "@/lib/users-api";
+import { fetchSeances, type Seance } from "@/lib/seances-api";
+import { fetchPresences, type AttendanceSheet, type PresenceLine } from "@/lib/presences-api";
 import { fetchQuizzes } from "@/lib/quizzes-api";
 import type {
   Assignment,
@@ -38,6 +40,9 @@ type Setters = {
   setClasses: Dispatch<SetStateAction<import("@/features/edutek/store").AcademicClass[]>>;
   setDepartments: Dispatch<SetStateAction<import("@/features/edutek/store").Department[]>>;
   setAcademicYears: Dispatch<SetStateAction<import("@/features/edutek/store").AcademicYear[]>>;
+  setSeances: Dispatch<SetStateAction<Seance[]>>;
+  setPresenceLines: Dispatch<SetStateAction<PresenceLine[]>>;
+  setAttendanceSheets: Dispatch<SetStateAction<AttendanceSheet[]>>;
   setOrganisations: Dispatch<
     SetStateAction<{ classes: string[]; filieres: string[]; matieres: string[]; annees: string[] }>
   >;
@@ -105,6 +110,15 @@ export function useApiSync(user: SessionUser | null, set: Setters) {
     }
 
     if (user.role !== "admin") {
+      fetchSeances()
+        .then((list) => set.setSeances(list))
+        .catch((error: unknown) => reportSyncError("l’emploi du temps", error));
+      fetchPresences(user.role)
+        .then(({ lines, sheets }) => {
+          set.setPresenceLines(lines);
+          set.setAttendanceSheets(sheets);
+        })
+        .catch((error: unknown) => reportSyncError("les présences", error));
       fetchAssignments()
         .then((list) => set.setAssignments(list))
         .catch((error: unknown) => reportSyncError("les devoirs", error));
