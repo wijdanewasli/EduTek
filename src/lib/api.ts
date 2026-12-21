@@ -58,6 +58,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${BASE}${path}`, { ...init, headers });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    // Token expiré : on ferme la session (le login gère lui-même son 401).
+    if (res.status === 401 && token && path !== "/api/login") {
+      setToken(null);
+      window.dispatchEvent(new Event("edutek:unauthorized"));
+    }
     throw new ApiError(data?.error ?? `Erreur ${res.status}`, res.status);
   }
   return data as T;
@@ -84,9 +89,9 @@ export async function downloadApiFile(path: string, fallbackName: string): Promi
 }
 
 export function roleFromApi(role: string): Role {
-  if (role === "ROLE_ADMIN") return "admin";
-  if (role === "ROLE_ENSEIGNANT") return "enseignant";
-  return "etudiant";
+    if (role === "ROLE_ADMIN" || role === "ROLE_ADMINISTRATEUR") return "admin";
+    if (role === "ROLE_ENSEIGNANT") return "enseignant";
+    return "etudiant";
 }
 
 export async function login(email: string, password: string): Promise<ApiUser> {

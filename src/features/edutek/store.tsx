@@ -1,7 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import algorithmImage from "@/assets/algorithmique.jpg";
-import databaseImage from "@/assets/database.jpg";
-import webImage from "@/assets/web.jpg";
+import { api, getToken, roleFromApi, type ApiUser } from "@/lib/api";
 import { useApiSync } from "@/lib/api-sync";
 import type { AttendanceStatus, Role, RequestStatus } from "./domain";
 import type { Seance } from "@/lib/seances-api";
@@ -120,46 +118,6 @@ export type AcademicClass = {
 };
 export type Department = { id: number; name: string };
 export type AcademicYear = { id: number; name: string };
-export const initialCourses: Course[] = [
-  {
-    id: "algo",
-    title: "Algorithmique & structures de données",
-    category: "INFORMATIQUE",
-    group: "L2 Informatique · Groupe A",
-    image: algorithmImage,
-    chapters: [
-      "Introduction aux algorithmes",
-      "Complexité et notation asymptotique",
-      "Les structures de données",
-      "Arbres et parcours",
-    ],
-    published: true,
-    students: 24,
-    progress: 75,
-  },
-  {
-    id: "bdd",
-    title: "Bases de données relationnelles",
-    category: "INFORMATIQUE",
-    group: "L2 Informatique · Groupe B",
-    image: databaseImage,
-    chapters: ["Le modèle relationnel", "Conception et normalisation", "Requêtes SQL"],
-    published: true,
-    students: 26,
-    progress: 60,
-  },
-  {
-    id: "web",
-    title: "Développement web moderne",
-    category: "DÉVELOPPEMENT",
-    group: "L1 Informatique · Groupe A",
-    image: webImage,
-    chapters: ["Les fondamentaux HTML", "Mise en page CSS", "JavaScript et le DOM"],
-    published: false,
-    students: 30,
-    progress: 35,
-  },
-];
 export const initialPeople: Person[] = [
   {
     id: "s1",
@@ -390,7 +348,8 @@ export const initialQuizzes: Quiz[] = [
 ];
 function useSampleState() {
   const [role, setRole] = useState<Role>("enseignant");
-  const [courses, setCourses] = useState(initialCourses);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [coursesState, setCoursesState] = useState({ loading: true, error: "" });
   const [assignments, setAssignments] = useState(initialAssignments);
   const [people, setPeople] = useState(initialPeople);
   const [quizzes, setQuizzes] = useState(initialQuizzes);
@@ -471,13 +430,25 @@ function useSampleState() {
   const [user, setUserState] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    try {
-      const v = sessionStorage.getItem("edutek-user");
-      if (v) setUserState(JSON.parse(v));
-    } catch (error) {
-      console.error("Unable to restore the saved EduTek session", error);
+    const expired = () => {
+      sessionStorage.removeItem("edutek-user");
+      setUserState(null);
+    };
+    window.addEventListener("edutek:unauthorized", expired);
+    const stop = () => window.removeEventListener("edutek:unauthorized", expired);
+    if (!getToken()) {
+      expired();
+      setReady(true);
+      return stop;
     }
-    setReady(true);
+    api<{ user: ApiUser }>("/api/me")
+      .then(({ user: u }) => {
+        const name = `${u.prenom} ${u.nom}`;
+        setUserState({ id: String(u.id), email: u.email, name, role: roleFromApi(u.role) });
+      })
+      .catch(expired)
+      .finally(() => setReady(true));
+    return stop;
   }, []);
   const setUser = (u: SessionUser | null) => {
     setUserState(u);
@@ -542,7 +513,7 @@ function useSampleState() {
     },
   ]);
   useApiSync(user, {
-    setCourses,
+    setCoursesState, setCourses,
     setGrades,
     setAssignments,
     setDocRequests,
@@ -576,6 +547,7 @@ function useSampleState() {
     role,
     setRole,
     courses,
+    coursesState,
     setCourses,
     assignments,
     setAssignments,

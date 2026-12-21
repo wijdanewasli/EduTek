@@ -6,9 +6,9 @@ type ApiClass = {
   code: string;
   nom: string;
   niveau: number;
-  filiere: { id: number; nom: string };
-  annee: { id: number; libelle: string };
-  etudiants: { id: number; nom: string; prenom: string; email: string; actif: boolean }[];
+  filiere: { id: number; intitule: string };
+  anneeAcademique: { id: number; libelle: string };
+  etudiants?: { id: number; nom: string; prenom: string; email: string }[];
 };
 
 function mapClass(item: ApiClass): AcademicClass {
@@ -18,16 +18,16 @@ function mapClass(item: ApiClass): AcademicClass {
     name: item.nom,
     level: item.niveau,
     departmentId: item.filiere.id,
-    department: item.filiere.nom,
-    yearId: item.annee.id,
-    year: item.annee.libelle,
-    students: item.etudiants.map((student) => ({
+    department: item.filiere.intitule,
+    yearId: item.anneeAcademique.id,
+    year: item.anneeAcademique.libelle,
+    students: (item.etudiants ?? []).map((student) => ({
       id: String(student.id),
       name: `${student.prenom} ${student.nom}`,
       email: student.email,
       role: "etudiant",
       group: item.nom,
-      active: student.actif,
+      active: true,
       deleted: false,
       classId: item.id,
       departmentId: item.filiere.id,
@@ -35,25 +35,29 @@ function mapClass(item: ApiClass): AcademicClass {
   };
 }
 
+// Seul le détail d'une classe contient la liste des étudiants.
+async function fetchClass(id: number): Promise<AcademicClass> {
+  const { classe } = await api<{ classe: ApiClass }>(`/api/classes/${id}`);
+  return mapClass(classe);
+}
+
 export async function fetchClasses(): Promise<AcademicClass[]> {
   const { classes } = await api<{ classes: ApiClass[] }>("/api/classes");
-  return classes.map(mapClass);
+  // Détail refusé à un enseignant sans cours dans la classe : on garde le résumé.
+  return Promise.all(classes.map((c) => fetchClass(c.id).catch(() => mapClass(c))));
 }
 
 export async function fetchClassOptions(): Promise<{
   departments: Department[];
   years: AcademicYear[];
 }> {
-  const response = await api<{
-    filieres: { id: number; nom: string }[];
-    annees: { id: number; libelle: string }[];
-  }>("/api/classes/options");
+  const [{ filieres }, { annees }] = await Promise.all([
+    api<{ filieres: { id: number; intitule: string }[] }>("/api/filieres"),
+    api<{ annees: { id: number; libelle: string }[] }>("/api/annees"),
+  ]);
   return {
-    departments: response.filieres.map((department) => ({
-      id: department.id,
-      name: department.nom,
-    })),
-    years: response.annees.map((year) => ({ id: year.id, name: year.libelle })),
+    departments: filieres.map((d) => ({ id: d.id, name: d.intitule })),
+    years: annees.map((year) => ({ id: year.id, name: year.libelle })),
   };
 }
 
@@ -68,7 +72,7 @@ export type CreateClassInput = {
 export async function createClass(input: CreateClassInput): Promise<AcademicClass> {
   const { classe } = await api<{ classe: ApiClass }>("/api/classes", {
     method: "POST",
-    body: JSON.stringify(input),
+    body: JSON.stringify(toApi(input)),
   });
   return mapClass(classe);
 }
@@ -79,9 +83,9 @@ export async function updateClass(
 ): Promise<AcademicClass> {
   const { classe } = await api<{ classe: ApiClass }>(`/api/classes/${classId}`, {
     method: "PATCH",
-    body: JSON.stringify(input),
+    body: JSON.stringify(toApi(input)),
   });
-  return mapClass(classe);
+  return fetchClass(classe.id);
 }
 
 export async function deleteClass(classId: number): Promise<void> {
@@ -94,18 +98,20 @@ export async function assignStudentToClass(
 ): Promise<AcademicClass> {
   const { classe } = await api<{ classe: ApiClass }>(`/api/classes/${classId}/etudiants`, {
     method: "POST",
-    body: JSON.stringify({ etudiantId: studentId }),
+    body: JSON.stringify({ etudiantIds: [studentId] }),
   });
-  return mapClass(classe);
+  return fetchClass(classe.id);
 }
 
 export async function removeStudentFromClass(
   classId: number,
   studentId: number,
 ): Promise<AcademicClass> {
-  const { classe } = await api<{ classe: ApiClass }>(
-    `/api/classes/${classId}/etudiants/${studentId}`,
-    { method: "DELETE" },
-  );
-  return mapClass(classe);
+  await api(`/api/classes/${classId}/etudiants/${studentId}`, { method: "DELETE" });
+  return fetchClass(classId);
+}
+
+// Le backend attend anneeAcademiqueId.
+function toApi({ anneeId, ...rest }: CreateClassInput) {
+  return { ...rest, anneeAcademiqueId: anneeId };
 }

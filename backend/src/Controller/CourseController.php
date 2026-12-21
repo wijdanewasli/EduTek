@@ -34,9 +34,11 @@ class CourseController extends AbstractController
 
         if ($user instanceof Etudiant) {
             $qb->andWhere('c.publie = true');
+            // Sans classe, un étudiant ne voit aucun cours
             if ($user->getClasse()) {
-                $qb->andWhere('c.classe = :classe')
-                   ->setParameter('classe', $user->getClasse());
+                $qb->andWhere('c.classe = :classe')->setParameter('classe', $user->getClasse());
+            } else {
+                $qb->andWhere('1 = 0');
             }
         }
 
@@ -183,6 +185,34 @@ class CourseController extends AbstractController
         }
 
         return $this->json(['cours' => $this->serializeCoursDetail($cours)]);
+    }
+
+    // ── POST /api/cours/{id}/chapitres ─────────────────────────────────────────
+
+    #[Route('/{id}/chapitres', name: 'cours_add_chapitre', methods: ['POST'])]
+    public function addChapitre(string $id, #[CurrentUser] Utilisateur $user, Request $request): JsonResponse
+    {
+        $course = $this->em->getRepository(Cours::class)->find($id);
+        if (!$course) {
+            return $this->json(['error' => 'Cours introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+        if (!$user instanceof Enseignant || $course->getEnseignant()?->getId() !== $user->getId()) {
+            return $this->json(['error' => 'Vous ne pouvez modifier que vos propres cours.'], Response::HTTP_FORBIDDEN);
+        }
+
+        $data = json_decode($request->getContent(), true);
+        $titre = is_array($data) && is_string($data['titre'] ?? null) ? trim($data['titre']) : '';
+        if ($titre === '' || mb_strlen($titre) > 200) {
+            return $this->json(['error' => 'Le titre est requis (200 caractères maximum).'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $chapitre = (new \App\Entity\Chapitre())->setTitre($titre);
+        $chapitre->reordonner($course->getChapitres()->count());
+        $course->ajouterChapitre($chapitre);
+        $this->em->persist($chapitre);
+        $this->em->flush();
+
+        return $this->json(['cours' => $this->serializeCoursDetail($course)], Response::HTTP_CREATED);
     }
 
     // ── Serializers ────────────────────────────────────────────────────────────

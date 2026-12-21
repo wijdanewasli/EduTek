@@ -27,6 +27,7 @@ import { toast } from "sonner";
 
 type Setters = {
   setCourses: Dispatch<SetStateAction<Course[]>>;
+  setCoursesState: Dispatch<SetStateAction<{ loading: boolean; error: string }>>;
   setGrades: Dispatch<SetStateAction<{ subject: string; score: number; coefficient: number }[]>>;
   setAssignments: Dispatch<SetStateAction<Assignment[]>>;
   setDocRequests: Dispatch<SetStateAction<DocRequest[]>>;
@@ -58,16 +59,23 @@ export function useApiSync(user: SessionUser | null, set: Setters) {
       toast.error(`Impossible de charger ${resource} depuis le serveur.`);
     };
 
+    set.setCourses([]);
+    set.setCoursesState({ loading: true, error: "" });
     fetchCourses()
-      .then((list) =>
+      .then((list) => {
         set.setCourses(
           list.map((c) => ({
             ...c,
             image: c.category.startsWith("BASES") ? databaseImage : algorithmImage,
           })),
-        ),
-      )
-      .catch((error: unknown) => reportSyncError("les cours", error));
+        );
+        set.setCoursesState({ loading: false, error: "" });
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "Serveur injoignable.";
+        set.setCoursesState({ loading: false, error: message });
+        reportSyncError("les cours", error);
+      });
 
     fetchClasses()
       .then((classes) => {

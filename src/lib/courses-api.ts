@@ -64,3 +64,11 @@ export async function updateCoursePublication(
   });
   return mapCourse(cours);
 }
+
+export async function addChapter(id: string, titre: string): Promise<Omit<Course, "image">> {
+  const { cours } = await api<{ cours: ApiCourseDetail }>(`/api/cours/${id}/chapitres`, {
+    method: "POST",
+    body: JSON.stringify({ titre }),
+  });
+  return mapCourse(cours);
+}

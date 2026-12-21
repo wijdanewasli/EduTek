@@ -16,16 +16,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageTitle, Field, Select, Status, SearchField, ModalForm, Empty } from "./ui";
-import { useEduTek, initialCourses, type Course } from "./store";
+import { useEduTek, type Course } from "./store";
 import type { Role } from "./domain";
 import { downloadReport } from "./export";
 import { toast } from "sonner";
 import {
   createCourse,
+  addChapter,
   fetchCourseOptions,
   updateCoursePublication,
   type CourseOptions,
 } from "@/lib/courses-api";
+import algorithmImage from "@/assets/algorithmique.jpg";
+import databaseImage from "@/assets/database.jpg";
 export function Courses({ role }: { role: Role }) {
   const s = useEduTek();
   const [query, setQuery] = useState("");
@@ -80,8 +83,8 @@ export function Courses({ role }: { role: Role }) {
         matiereId: Number(subjectId),
       });
       const image = created.category.startsWith("BASES")
-        ? (initialCourses[1]?.image ?? "")
-        : (initialCourses[0]?.image ?? "");
+        ? databaseImage
+        : algorithmImage;
       s.setCourses((current) => [...current, { ...created, image }]);
       setOpen(false);
       setTitle("");
@@ -165,7 +168,15 @@ export function Courses({ role }: { role: Role }) {
           </Link>
         ))}
       </div>
-      {!courses.length && <Empty />}
+      {s.coursesState.loading ? (
+        <Empty text="Chargement des cours…" />
+      ) : s.coursesState.error ? (
+        <p role="alert" className="py-10 text-center text-sm text-destructive">
+          {s.coursesState.error}
+        </p>
+      ) : (
+        !courses.length && <Empty />
+      )}
       <ModalForm
         title="Créer un cours"
         open={open}
@@ -227,6 +238,8 @@ export function CourseDetail({ role, courseId }: { role: Role; courseId: string 
   const [type, setType] = useState("PDF");
   const [resourceName, setResourceName] = useState("");
   const [url, setUrl] = useState("");
+  if (s.coursesState.loading) return <Empty text="Chargement du cours…" />;
+  if (s.coursesState.error) return <Empty text={s.coursesState.error} />;
   if (!course || (role === "etudiant" && !course.published))
     return <Empty text="Ce cours n’est pas disponible." />;
   const selectedCourse = course;
@@ -429,11 +442,17 @@ export function CourseDetail({ role, courseId }: { role: Role; courseId: string 
         title="Ajouter un chapitre"
         open={open}
         onClose={() => setOpen(false)}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          update({ chapters: [...course.chapters, title] });
-          setOpen(false);
-          toast.success("Chapitre ajouté");
+          try {
+            const saved = await addChapter(selectedCourse.id, title.trim());
+            update({ chapters: saved.chapters });
+            setOpen(false);
+            setTitle("");
+            toast.success("Chapitre ajouté");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Impossible d’ajouter le chapitre.");
+          }
         }}
       >
         <Field label="Titre">
