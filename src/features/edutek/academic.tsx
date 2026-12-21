@@ -177,7 +177,15 @@ export function Classes({ role }: { role: Role }) {
           </Button>
         ))}
       </div>
-      {!s.classes.length && <Empty text="Aucune classe enregistrée pour votre compte." />}
+      {s.classesState.loading ? (
+        <Empty text="Chargement des classes…" />
+      ) : s.classesState.error ? (
+        <p role="alert" className="py-10 text-center text-sm text-destructive">
+          {s.classesState.error}
+        </p>
+      ) : (
+        !s.classes.length && <Empty text="Aucune classe enregistrée pour votre compte." />
+      )}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">{selected?.name ?? "Sélectionnez une classe"}</h2>
@@ -623,6 +631,13 @@ export function Grades({ role }: { role: Role }) {
   const [score, setScore] = useState("15");
   const [refreshing, setRefreshing] = useState(false);
   const average = weightedAverage(s.grades);
+  const [coefficient, setCoefficient] = useState("1");
+  const [notesState, setNotesState] = useState({ loading: true, error: "" });
+  const loadFailed = (error: unknown) =>
+    setNotesState({
+      loading: false,
+      error: error instanceof Error ? error.message : "Impossible de charger les notes.",
+    });
   useEffect(() => {
     if (role === "enseignant") {
       Promise.all([fetchNoteOptions(), fetchNoteRows()])
@@ -635,16 +650,16 @@ export function Grades({ role }: { role: Role }) {
           );
           setStudentId(String(initialStudent?.id ?? ""));
           setSubjectId(String(initialSubjects[0]?.id ?? ""));
+          setNotesState({ loading: false, error: "" });
         })
-        .catch((error: unknown) => {
-          toast.error(error instanceof Error ? error.message : "Impossible de charger les notes.");
-        });
+        .catch(loadFailed);
     } else if (role === "etudiant") {
       fetchGrades()
-        .then(setGrades)
-        .catch((error: unknown) => {
-          toast.error(error instanceof Error ? error.message : "Impossible de charger vos notes.");
-        });
+        .then((list) => {
+          setGrades(list);
+          setNotesState({ loading: false, error: "" });
+        })
+        .catch(loadFailed);
     }
   }, [role, setGrades, setNoteRows]);
   const selectedStudent = noteOptions?.etudiants.find((item) => String(item.id) === studentId);
@@ -724,7 +739,13 @@ export function Grades({ role }: { role: Role }) {
           {s.noteRows.length} note{s.noteRows.length === 1 ? "" : "s"} enregistrée{s.noteRows.length === 1 ? "" : "s"}
         </p>
       )}
-      {role === "enseignant" ? (
+      {notesState.loading ? (
+        <Empty text="Chargement des notes…" />
+      ) : notesState.error ? (
+        <p role="alert" className="py-10 text-center text-sm text-destructive">
+          {notesState.error}
+        </p>
+      ) : role === "enseignant" ? (
         s.noteRows.length ? (
           <Table headers={["Étudiant", "Matière", "Note / 20", "Coefficient", "Date"]}>
             {s.noteRows.map((row) => (
@@ -776,10 +797,10 @@ export function Grades({ role }: { role: Role }) {
             etudiantId: student.id,
             matiereId: subject.id,
             score: Number(score),
-            coefficient: subject.coefficient,
+            coefficient: Number(coefficient),
           })
             .then((note) => {
-              s.setNoteRows((rows) => [note, ...rows]);
+              s.setNoteRows((rows) => [note, ...rows.filter((r) => r.id !== note.id)]);
               setOpen(false);
               toast.success("Note enregistrée.");
             })
@@ -788,6 +809,16 @@ export function Grades({ role }: { role: Role }) {
             });
         }}
       >
+        <Field label="Coefficient">
+          <Input
+            type="number"
+            min="0.5"
+            step="0.5"
+            required
+            value={coefficient}
+            onChange={(event) => setCoefficient(event.target.value)}
+          />
+        </Field>
         <Field label="Étudiant">
           <select
             aria-label="Étudiant"

@@ -59,9 +59,23 @@ export async function fetchNoteRows(): Promise<NoteRow[]> {
   return notes.map(toRow);
 }
 
-/** Matières et étudiants que l'enseignant a le droit de noter. */
-export function fetchNoteOptions() {
-  return api<NoteOptions>("/api/notes/options");
+// Matières et étudiants notables, déduits des cours de l'enseignant.
+export async function fetchNoteOptions(): Promise<NoteOptions> {
+  const { cours } = await api<{
+    cours: { matiere: { id: number; intitule: string }; classe: { id: number; nom: string } }[];
+  }>("/api/cours");
+  const matieres = new Map(cours.map((c) => [c.matiere.id, { ...c.matiere, coefficient: 1 }]));
+  const classIds = [...new Set(cours.map((c) => c.classe.id))];
+  const groups = await Promise.all(
+    classIds.map(async (id) => {
+      const { classe } = await api<{
+        classe: { nom: string; etudiants?: { id: number; nom: string; prenom: string }[] };
+      }>(`/api/classes/${id}`);
+      const matiereIds = cours.filter((c) => c.classe.id === id).map((c) => c.matiere.id);
+      return (classe.etudiants ?? []).map((s) => ({ ...s, classe: classe.nom, matiereIds }));
+    }),
+  );
+  return { matieres: [...matieres.values()], etudiants: groups.flat() };
 }
 
 export async function createNote(input: {
@@ -70,9 +84,10 @@ export async function createNote(input: {
   score: number;
   coefficient: number;
 }): Promise<NoteRow> {
-  const { note } = await api<{ note: ApiNote }>("/api/notes", {
+  const { etudiantId, score, matiereId, coefficient } = input;
+  const { notes } = await api<{ notes: ApiNote[] }>("/api/notes", {
     method: "POST",
-    body: JSON.stringify(input),
+    body: JSON.stringify({ matiereId, coefficient, notes: [{ etudiantId, score }] }),
   });
-  return toRow(note);
+  return toRow(notes[0]!);
 }

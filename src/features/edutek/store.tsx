@@ -366,11 +366,8 @@ function useSampleState() {
   const [presenceLines, setPresenceLines] = useState<PresenceLine[]>([]);
   const [attendanceSheets, setAttendanceSheets] = useState<AttendanceSheet[]>([]);
   const [noteRows, setNoteRows] = useState<NoteRow[]>([]);
-  const [grades, setGrades] = useState([
-    { subject: "Algorithmique", score: 15.5, coefficient: 3 },
-    { subject: "Bases de données", score: 16, coefficient: 2 },
-    { subject: "Développement web", score: 14, coefficient: 2 },
-  ]);
+  const [grades, setGrades] = useState<{ subject: string; score: number; coefficient: number }[]>([]);
+  const [classesState, setClassesState] = useState({ loading: true, error: "" });
   const [announcements, setAnnouncements] = useState<Announcement[]>([
     {
       id: "n1",
@@ -513,7 +510,7 @@ function useSampleState() {
     },
   ]);
   useApiSync(user, {
-    setCoursesState, setCourses,
+    setClassesState, setCoursesState, setCourses,
     setGrades,
     setAssignments,
     setDocRequests,
@@ -548,6 +545,7 @@ function useSampleState() {
     setRole,
     courses,
     coursesState,
+    classesState,
     setCourses,
     assignments,
     setAssignments,

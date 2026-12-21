@@ -63,7 +63,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       setToken(null);
       window.dispatchEvent(new Event("edutek:unauthorized"));
     }
-    throw new ApiError(data?.error ?? `Erreur ${res.status}`, res.status);
+    throw new ApiError([data?.error ?? `Erreur ${res.status}`, ...Object.values(data?.details ?? {})].join(" "), res.status);
   }
   return data as T;
 }
@@ -89,9 +89,9 @@ export async function downloadApiFile(path: string, fallbackName: string): Promi
 }
 
 export function roleFromApi(role: string): Role {
-    if (role === "ROLE_ADMIN" || role === "ROLE_ADMINISTRATEUR") return "admin";
-    if (role === "ROLE_ENSEIGNANT") return "enseignant";
-    return "etudiant";
+  if (role === "ROLE_ADMIN" || role === "ROLE_ADMINISTRATEUR") return "admin";
+  if (role === "ROLE_ENSEIGNANT") return "enseignant";
+  return "etudiant";
 }
 
 export async function login(email: string, password: string): Promise<ApiUser> {

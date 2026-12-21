@@ -28,6 +28,7 @@ import { toast } from "sonner";
 type Setters = {
   setCourses: Dispatch<SetStateAction<Course[]>>;
   setCoursesState: Dispatch<SetStateAction<{ loading: boolean; error: string }>>;
+  setClassesState: Dispatch<SetStateAction<{ loading: boolean; error: string }>>;
   setGrades: Dispatch<SetStateAction<{ subject: string; score: number; coefficient: number }[]>>;
   setAssignments: Dispatch<SetStateAction<Assignment[]>>;
   setDocRequests: Dispatch<SetStateAction<DocRequest[]>>;
@@ -77,15 +78,21 @@ export function useApiSync(user: SessionUser | null, set: Setters) {
         reportSyncError("les cours", error);
       });
 
+    set.setClassesState({ loading: true, error: "" });
     fetchClasses()
       .then((classes) => {
         set.setClasses(classes);
+        set.setClassesState({ loading: false, error: "" });
         set.setOrganisations((current) => ({
           ...current,
           classes: classes.map((item) => item.name),
         }));
       })
-      .catch((error: unknown) => reportSyncError("les classes", error));
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "Serveur injoignable.";
+        set.setClassesState({ loading: false, error: message });
+        reportSyncError("les classes", error);
+      });
 
     fetchAnnouncements()
       .then((items) => set.setAnnouncements(items))
