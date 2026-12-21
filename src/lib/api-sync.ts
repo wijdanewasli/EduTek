@@ -9,6 +9,7 @@ import { fetchAnnouncements, fetchMessageContacts, fetchMessages } from "@/lib/c
 import { fetchCertifications } from "@/lib/certifications-api";
 import { fetchCourses } from "@/lib/courses-api";
 import { fetchGrades } from "@/lib/grades-api";
+import { fetchStages } from "@/lib/stages-api";
 import { fetchDemandes } from "@/lib/scolarite-api";
 import { fetchUsers } from "@/lib/users-api";
 import { fetchSeances, type Seance } from "@/lib/seances-api";
@@ -19,6 +20,7 @@ import type {
   CertRequest,
   Course,
   DocRequest,
+  Internship,
   Person,
   Quiz,
   SessionUser,
@@ -28,6 +30,7 @@ import { toast } from "sonner";
 type Setters = {
   setCourses: Dispatch<SetStateAction<Course[]>>;
   setCoursesState: Dispatch<SetStateAction<{ loading: boolean; error: string }>>;
+  setInternships: Dispatch<SetStateAction<Internship[]>>;
   setClassesState: Dispatch<SetStateAction<{ loading: boolean; error: string }>>;
   setGrades: Dispatch<SetStateAction<{ subject: string; score: number; coefficient: number }[]>>;
   setAssignments: Dispatch<SetStateAction<Assignment[]>>;
@@ -143,6 +146,10 @@ export function useApiSync(user: SessionUser | null, set: Setters) {
         .then((list) => set.setQuizzes(list))
         .catch((error: unknown) => reportSyncError("les quiz", error));
     }
+
+    fetchStages()
+      .then((list) => set.setInternships(list))
+      .catch((error: unknown) => reportSyncError("les stages", error));
 
     if (user.role === "etudiant" || user.role === "admin") {
       fetchDemandes()

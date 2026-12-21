@@ -8,7 +8,7 @@ import { useEduTek } from "./store";
 import type { Role } from "./domain";
 import { downloadReport } from "./export";
 import { toast } from "sonner";
-import { createAnnouncement, deleteAnnouncement, sendMessage } from "@/lib/communications-api";
+import { createAnnouncement, deleteAnnouncement, markMessageRead, sendMessage } from "@/lib/communications-api";
 import { changePassword } from "@/lib/api";
 export function Announcements({ role }: { role: Role }) {
   const s = useEduTek();
@@ -166,6 +166,19 @@ export function Messages() {
     if (!s.messageContacts.some((item) => item.id === contactId))
       setContactId(s.messageContacts[0]?.id ?? "");
   }, [s.messageContacts, contactId]);
+  useEffect(() => {
+    const unread = (s.messages[contactId] ?? []).filter((m) => !m.mine && !m.read);
+    if (!unread.length) return;
+    Promise.all(unread.map((m) => markMessageRead(m.id)))
+      .then(() =>
+        s.setMessages((threads) => ({
+          ...threads,
+          [contactId]: (threads[contactId] ?? []).map((m) => (m.mine ? m : { ...m, read: true })),
+        })),
+      )
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contactId, s.messages]);
   async function submitMessage(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!contactId || !text.trim()) return;

@@ -118,56 +118,6 @@ export type AcademicClass = {
 };
 export type Department = { id: number; name: string };
 export type AcademicYear = { id: number; name: string };
-export const initialPeople: Person[] = [
-  {
-    id: "s1",
-    name: "Sarah Ben Ali",
-    email: "sarah.benali@edutek.example",
-    role: "etudiant",
-    group: "L2 Informatique · Groupe A",
-    active: true,
-  },
-  {
-    id: "s2",
-    name: "Youssef Trabelsi",
-    email: "youssef.trabelsi@edutek.example",
-    role: "etudiant",
-    group: "L2 Informatique · Groupe A",
-    active: true,
-  },
-  {
-    id: "s3",
-    name: "Meriem Khaled",
-    email: "meriem.khaled@edutek.example",
-    role: "etudiant",
-    group: "L2 Informatique · Groupe B",
-    active: true,
-  },
-  {
-    id: "s4",
-    name: "Rayen Rezgui",
-    email: "rayen.rezgui@edutek.example",
-    role: "etudiant",
-    group: "L1 Informatique · Groupe A",
-    active: true,
-  },
-  {
-    id: "t1",
-    name: "Amine Mansour",
-    email: "amine.mansour@edutek.example",
-    role: "enseignant",
-    group: "Informatique",
-    active: true,
-  },
-  {
-    id: "t2",
-    name: "Nour Haddad",
-    email: "nour.haddad@edutek.example",
-    role: "enseignant",
-    group: "Mathématiques",
-    active: true,
-  },
-];
 export const sessions = [
   {
     day: 2,
@@ -275,7 +225,7 @@ function useSampleState() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [coursesState, setCoursesState] = useState({ loading: true, error: "" });
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [people, setPeople] = useState(initialPeople);
+  const [people, setPeople] = useState<Person[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({});
   const [attendanceHistory, setAttendanceHistory] = useState<
@@ -287,22 +237,7 @@ function useSampleState() {
   const [noteRows, setNoteRows] = useState<NoteRow[]>([]);
   const [grades, setGrades] = useState<{ subject: string; score: number; coefficient: number }[]>([]);
   const [classesState, setClassesState] = useState({ loading: true, error: "" });
-  const [announcements, setAnnouncements] = useState<Announcement[]>([
-    {
-      id: "n1",
-      title: "Réunion pédagogique",
-      body: "La réunion pédagogique du semestre aura lieu jeudi à 16h00 dans la salle des conseils.",
-      group: "Tous",
-      date: "2026-10-07T08:00",
-    },
-    {
-      id: "n2",
-      title: "Supports de cours disponibles",
-      body: "Les supports du chapitre 3 et les exercices sur les structures de données sont maintenant disponibles.",
-      group: "L2 Informatique · Groupe A",
-      date: "2026-10-06T14:30",
-    },
-  ]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [messages, setMessages] = useState<Record<string, MessageItem[]>>({});
   const [messageContacts, setMessageContacts] = useState<MessageContact[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
@@ -371,63 +306,9 @@ function useSampleState() {
     if (u) sessionStorage.setItem("edutek-user", JSON.stringify(u));
     else sessionStorage.removeItem("edutek-user");
   };
-  const [docRequests, setDocRequests] = useState<DocRequest[]>([
-    {
-      id: "d1",
-      student: "Sarah Ben Ali",
-      type: "Attestation d'inscription Français",
-      copies: 2,
-      reason: "Dossier de bourse",
-      date: "2026-10-05",
-      status: "Validée",
-      response: "Document prêt. À retirer au bureau de scolarité à partir du 08/10.",
-    },
-    {
-      id: "d2",
-      student: "Youssef Trabelsi",
-      type: "Attestation de présence Anglais",
-      copies: 1,
-      reason: "Demande de visa",
-      date: "2026-10-10",
-      status: "En attente",
-    },
-  ]);
-  const [certRequests, setCertRequests] = useState<CertRequest[]>([
-    {
-      id: "c1",
-      student: "Meriem Khaled",
-      certificate: "Certification en langue anglaise",
-      motivation: "Valider mon niveau B2",
-      date: "2026-10-02",
-      status: "En cours",
-      process:
-        "Dossier reçu. Merci de fournir une copie de la carte d’étudiant et le reçu de paiement des frais d’examen.",
-    },
-  ]);
-  const [internships, setInternships] = useState<Internship[]>([
-    {
-      id: "i1",
-      student: "Sarah Ben Ali",
-      company: "Tunisie Telecom",
-      subject: "Application de suivi des incidents réseau",
-      supervisor: "Amine Mansour",
-      start: "2026-07-01",
-      end: "2026-08-31",
-      reportStatus: "Non déposé",
-    },
-    {
-      id: "i2",
-      student: "Youssef Trabelsi",
-      company: "InstaDeep",
-      subject: "Tableau de bord d’analyse de données",
-      supervisor: "Amine Mansour",
-      start: "2026-07-01",
-      end: "2026-09-15",
-      report: "rapport-stage-trabelsi.pdf",
-      reportDate: "2026-09-20",
-      reportStatus: "Déposé",
-    },
-  ]);
+  const [docRequests, setDocRequests] = useState<DocRequest[]>([]);
+  const [certRequests, setCertRequests] = useState<CertRequest[]>([]);
+  const [internships, setInternships] = useState<Internship[]>([]);
   useApiSync(user, {
     setClassesState, setCoursesState, setCourses,
     setGrades,
