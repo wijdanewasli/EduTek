@@ -57,9 +57,26 @@ function mapAssignment(devoir: ApiDevoir): Assignment {
   };
 }
 
-export async function fetchAssignments(): Promise<Assignment[]> {
+type Ligne = {
+  etudiant: { id: number; nom: string; prenom: string; email: string };
+  soumission: (Omit<ApiSubmission, "fichier" | "etudiant"> & { nomFichier: string }) | null;
+};
+
+// La liste ne contient pas les rendus : l'enseignant les charge devoir par devoir.
+export async function fetchAssignments(withSubmissions = false): Promise<Assignment[]> {
   const { devoirs } = await api<{ devoirs: ApiDevoir[] }>("/api/devoirs");
-  return devoirs.map(mapAssignment);
+  if (!withSubmissions) return devoirs.map(mapAssignment);
+  return Promise.all(
+    devoirs.map(async (devoir) => {
+      const { etudiants } = await api<{ etudiants: Ligne[] }>(
+        `/api/devoirs/${devoir.id}/soumissions`,
+      );
+      const soumissions = etudiants.flatMap(({ etudiant, soumission }) =>
+        soumission ? [{ ...soumission, fichier: soumission.nomFichier, etudiant }] : [],
+      );
+      return mapAssignment({ ...devoir, soumissions, totalEtudiants: etudiants.length });
+    }),
+  );
 }
 
 export async function createAssignment(input: {
@@ -71,7 +88,7 @@ export async function createAssignment(input: {
 }): Promise<Assignment> {
   const { devoir } = await api<{ devoir: ApiDevoir }>("/api/devoirs", {
     method: "POST",
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, publie: true }),
   });
   return mapAssignment(devoir);
 }
@@ -87,7 +104,7 @@ export async function gradeSubmission(
   note: number,
   commentaire: string,
 ): Promise<ApiSubmission> {
-  const { soumission } = await api<{ soumission: ApiSubmission }>(`/api/soumissions/${id}`, {
+  const { soumission } = await api<{ soumission: ApiSubmission }>(`/api/soumissions/${id}/note`, {
     method: "PATCH",
     body: JSON.stringify({ note, commentaire }),
   });

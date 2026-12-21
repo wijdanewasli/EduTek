@@ -136,7 +136,7 @@ export function useApiSync(user: SessionUser | null, set: Setters) {
           set.setAttendanceSheets(sheets);
         })
         .catch((error: unknown) => reportSyncError("les présences", error));
-      fetchAssignments()
+      fetchAssignments(user.role !== "etudiant")
         .then((list) => set.setAssignments(list))
         .catch((error: unknown) => reportSyncError("les devoirs", error));
       fetchQuizzes()

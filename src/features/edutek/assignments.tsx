@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Download, Upload, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,8 +40,20 @@ export function Assignments({ role }: { role: Role }) {
       (role !== "etudiant" || (tab === "Rendus" ? !!a.file : !a.file)),
   );
   async function refreshAssignments() {
-    s.setAssignments(await fetchAssignments());
+    s.setAssignments(await fetchAssignments(role !== "etudiant"));
   }
+  const [loadState, setLoadState] = useState({ loading: true, error: "" });
+  useEffect(() => {
+    refreshAssignments()
+      .then(() => setLoadState({ loading: false, error: "" }))
+      .catch((error: unknown) =>
+        setLoadState({
+          loading: false,
+          error: error instanceof Error ? error.message : "Impossible de charger les devoirs.",
+        }),
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
@@ -196,7 +208,13 @@ export function Assignments({ role }: { role: Role }) {
           </tr>
         ))}
       </Table>
-      {!rows.length && (
+      {loadState.loading && <Empty text="Chargement des devoirs…" />}
+      {loadState.error && (
+        <p role="alert" className="py-10 text-center text-sm text-destructive">
+          {loadState.error}
+        </p>
+      )}
+      {!loadState.loading && !loadState.error && !rows.length && (
         <Empty
           text={
             role === "etudiant"

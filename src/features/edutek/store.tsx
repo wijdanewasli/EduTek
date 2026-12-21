@@ -168,36 +168,6 @@ export const initialPeople: Person[] = [
     active: true,
   },
 ];
-export const initialAssignments: Assignment[] = [
-  {
-    id: "a1",
-    title: "Structures de données : listes & piles",
-    course: "Algorithmique",
-    deadline: "2026-10-09T23:59",
-    submitted: 18,
-    total: 24,
-  },
-  {
-    id: "a2",
-    title: "Conception d’un modèle relationnel",
-    course: "Bases de données",
-    deadline: "2026-10-12T23:59",
-    submitted: 21,
-    total: 26,
-  },
-  {
-    id: "a3",
-    title: "Créer une page web accessible",
-    course: "Développement web",
-    deadline: "2026-10-15T23:59",
-    submitted: 12,
-    total: 30,
-    score: 16,
-    comment: "Très bon travail. Pensez aux attributs accessibles.",
-    file: "page-web.zip",
-    submittedAt: "2026-10-06T14:00",
-  },
-];
 export const sessions = [
   {
     day: 2,
@@ -350,7 +320,7 @@ function useSampleState() {
   const [role, setRole] = useState<Role>("enseignant");
   const [courses, setCourses] = useState<Course[]>([]);
   const [coursesState, setCoursesState] = useState({ loading: true, error: "" });
-  const [assignments, setAssignments] = useState(initialAssignments);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [people, setPeople] = useState(initialPeople);
   const [quizzes, setQuizzes] = useState(initialQuizzes);
   const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({
