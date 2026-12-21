@@ -277,12 +277,7 @@ function useSampleState() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [people, setPeople] = useState(initialPeople);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
-  const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({
-    s1: "Présent",
-    s2: "Présent",
-    s3: "Retard",
-    s4: "Absent",
-  });
+  const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({});
   const [attendanceHistory, setAttendanceHistory] = useState<
     { date: string; session: string; values: Record<string, AttendanceStatus> }[]
   >([]);

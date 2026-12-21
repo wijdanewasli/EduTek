@@ -7,7 +7,7 @@ export type Section = keyof typeof sectionTitles;
 export function isRole(value: string): value is Role { return roles.some(r => r === value); }
 export function canAccess(role: Role, section: Section) {
   if (section === 'parametres' || section === 'annonces' || section === 'messages') return true;
-  if (role === 'admin') return ['utilisateurs','organisation','classes','scolarite','certificats','stages','statistiques'].includes(section);
+  if (role === 'admin') return ['utilisateurs','organisation','classes','planning','scolarite','certificats','stages','statistiques'].includes(section);
   if (['utilisateurs','organisation'].includes(section)) return false;
   if (role === 'etudiant' && ['classes','statistiques'].includes(section)) return false;
   if (role === 'enseignant' && ['scolarite','certificats'].includes(section)) return false;

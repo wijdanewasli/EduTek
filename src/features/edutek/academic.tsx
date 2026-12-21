@@ -26,6 +26,8 @@ import {
   removeStudentFromClass,
   updateClass,
 } from "@/lib/classes-api";
+import { SeanceFormDialog } from "./planning-admin";
+import { deleteSeance } from "@/lib/seances-admin-api";
 import { fetchPresences, justifyAbsence, saveAttendance } from "@/lib/presences-api";
 import type { Seance } from "@/lib/seances-api";
 import { createNote, fetchGrades, fetchNoteOptions, fetchNoteRows, type NoteOptions } from "@/lib/grades-api";
@@ -880,6 +882,9 @@ export function Planning() {
   const [mode, setMode] = useState("Semaine");
   const [offset, setOffset] = useState(0);
   const [detail, setDetail] = useState<Seance | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Seance | null>(null);
+  const isAdmin = s.user?.role === "admin";
   const days = sessions.some((x) => x.day === 5) ? DAY_NAMES : DAY_NAMES.slice(0, 5);
   const start = mondayOf(new Date());
   start.setDate(start.getDate() + offset * 7);
@@ -888,6 +893,12 @@ export function Planning() {
   return (
     <>
       <PageTitle title="Emploi du temps" subtitle="Vos séances, salles et classes." />
+      {isAdmin && (
+        <Button className="mb-5" onClick={() => { setEditing(null); setFormOpen(true); }}>
+          Ajouter une séance
+        </Button>
+      )}
+      <SeanceFormDialog open={formOpen} seance={editing} onClose={() => setFormOpen(false)} />
       <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Button
@@ -1027,6 +1038,29 @@ export function Planning() {
         </p>
         {s.user?.role === "enseignant" && detail && (
           <p className="text-sm text-muted-foreground">Étudiants : {detail.students.length}</p>
+        )}
+        {isAdmin && detail && (
+          <div className="mt-4 flex gap-2">
+            <Button variant="outline" onClick={() => { setEditing(detail); setDetail(null); setFormOpen(true); }}>
+              Modifier
+            </Button>
+            <Button
+              variant="outline"
+              onClick={async () => {
+                if (!window.confirm("Supprimer cette séance et ses feuilles de présence ?")) return;
+                try {
+                  await deleteSeance(detail.id);
+                  s.setSeances((list) => list.filter((x) => x.id !== detail.id));
+                  setDetail(null);
+                  toast.success("Séance supprimée");
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Suppression impossible.");
+                }
+              }}
+            >
+              Supprimer
+            </Button>
+          </div>
         )}
       </ModalForm>
     </>

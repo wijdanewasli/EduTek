@@ -8,6 +8,9 @@ type ApiSeance = {
   matiere: string;
   classe: string;
   salle: string | null;
+  classeId?: number;
+  matiereId?: number;
+  enseignantId?: number;
   etudiants?: { id: string | number; nom: string; prenom: string }[];
 };
 
@@ -20,6 +23,9 @@ export type Seance = {
   title: string;
   group: string;
   room: string;
+  classId?: number | undefined;
+  subjectId?: number | undefined;
+  teacherId?: number | undefined;
   students: { id: string; name: string }[];
 };
 
@@ -36,6 +42,9 @@ export async function fetchSeances(): Promise<Seance[]> {
       title: s.matiere,
       group: s.classe,
       room: s.salle ?? "—",
+      classId: s.classeId,
+      subjectId: s.matiereId,
+      teacherId: s.enseignantId,
       students: (s.etudiants ?? []).map((e) => ({
         id: String(e.id),
         name: `${e.prenom} ${e.nom}`.trim(),

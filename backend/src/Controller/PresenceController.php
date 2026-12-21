@@ -211,6 +211,34 @@ class PresenceController extends AbstractController
 
     // ── POST /api/presences/{id}/cloturer ──────────────────────────────────────
 
+    // ── PATCH /api/presences/{id} : l'étudiant justifie sa propre absence ──────
+
+    #[Route('/{id}', name: 'presences_justifier', methods: ['PATCH'])]
+    public function justifier(#[CurrentUser] Utilisateur $user, string $id, Request $request): JsonResponse
+    {
+        $ligne = $this->em->getRepository(LignePresence::class)->find($id);
+        if (!$ligne || !$user instanceof Etudiant || $ligne->getEtudiant()->getId() !== $user->getId()) {
+            return $this->json(['error' => 'Présence introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+        if ($ligne->getFichePresence()->isCloturee()) {
+            return $this->json(['error' => 'Cette fiche de présence est clôturée.'], Response::HTTP_CONFLICT);
+        }
+        if ($ligne->getStatut() !== StatutPresence::ABSENT) {
+            return $this->json(['error' => 'Seule une absence peut être justifiée.'], Response::HTTP_CONFLICT);
+        }
+
+        $data = json_decode($request->getContent(), true);
+        $motif = is_array($data) && is_string($data['motif'] ?? null) ? trim($data['motif']) : '';
+        if ($motif === '' || mb_strlen($motif) > 500) {
+            return $this->json(['error' => 'Le motif est requis (500 caractères maximum).'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $ligne->setMotif($motif)->setStatut(StatutPresence::JUSTIFIE);
+        $this->em->flush();
+
+        return $this->json(['message' => 'Absence justifiée.']);
+    }
+
     #[Route('/{id}/cloturer', name: 'presences_cloturer', methods: ['POST'])]
     public function cloturer(#[CurrentUser] Utilisateur $user, string $id): JsonResponse
     {
