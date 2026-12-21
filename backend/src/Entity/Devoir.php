@@ -53,6 +53,9 @@ class Devoir
         $this->soumissions = new ArrayCollection();
     }
 
+    /** @return Collection<int, SoumissionDevoir> */
+    public function getSoumissions(): Collection { return $this->soumissions; }
+
     public function getId(): ?int { return $this->id; }
 
     public function getTitre(): ?string { return $this->titre; }
@@ -70,12 +73,9 @@ class Devoir
     public function setBareme(float $bareme): static { $this->bareme = $bareme; return $this; }
 
     public function isPublie(): bool { return $this->publie; }
-    public function setPublie(bool $publie): static { $this->publie = $publie; return $this; }
 
     public function getCours(): ?Cours { return $this->cours; }
     public function setCours(?Cours $cours): static { $this->cours = $cours; return $this; }
-    /** @return Collection<int, SoumissionDevoir> */
-    public function getSoumissions(): Collection { return $this->soumissions; }
 
     public function publier(): void
     {

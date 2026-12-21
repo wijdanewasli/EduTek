@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useEduTek } from "./store";
 import { roleNames, type Role, type Section, weightedAverage } from "./domain";
+import { formatDashboardDate } from "./date";
 export function Dashboard({ role }: { role: Role }) {
   const s = useEduTek();
   const { t } = useTranslation();
@@ -34,7 +35,9 @@ export function Dashboard({ role }: { role: Role }) {
       <>
         <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="mb-2 text-sm text-muted-foreground">Administration · Année 2026 — 2027</p>
+            <p className="mb-2 text-sm text-muted-foreground">
+              Administration · {formatDashboardDate(new Date())}
+            </p>
             <h1 className="text-3xl font-semibold">Votre établissement, en un coup d’œil.</h1>
           </div>
           <Button asChild>
@@ -107,14 +110,14 @@ export function Dashboard({ role }: { role: Role }) {
             {t("welcome")}, {role === "etudiant" ? "Sarah" : s.profile.name.split(" ")[0]}{" "}
             <span aria-hidden="true">☀</span>
           </p>
-          <p className="text-xs text-muted-foreground">Mercredi 07 octobre 2026 · Semestre 1</p>
+          <p className="text-xs text-muted-foreground">{formatDashboardDate(new Date())}</p>
         </div>
         <span className="hidden rounded-md border px-3 py-2 text-xs text-muted-foreground sm:block">
           Campus EduTek / {t("overview")}
         </span>
       </div>
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <div className="bg-primary px-6 py-7 text-primary-foreground sm:px-8 sm:py-8 lg:min-h-[218px]">
+        <div className="rounded-2xl bg-primary px-6 py-7 text-primary-foreground sm:px-8 sm:py-8 lg:min-h-[218px]">
           <p className="mb-2 text-xs font-medium text-primary-foreground/80">
             VOTRE ESPACE {role === "etudiant" ? "ÉTUDIANT" : "ENSEIGNANT"}
           </p>

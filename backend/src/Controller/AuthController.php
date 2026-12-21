@@ -86,6 +86,30 @@ class AuthController extends AbstractController
         return $this->json(['message' => 'Déconnexion réussie.']);
     }
 
+    #[Route('/password', name: 'api_password_change', methods: ['PATCH'])]
+    public function changePassword(#[CurrentUser] Utilisateur $user, Request $request): JsonResponse
+    {
+        $data = json_decode($request->getContent(), true);
+        if (
+            !is_array($data)
+            || !is_string($data['currentPassword'] ?? null)
+            || !is_string($data['newPassword'] ?? null)
+        ) {
+            return $this->json(['error' => 'Mot de passe actuel et nouveau mot de passe requis.'], Response::HTTP_BAD_REQUEST);
+        }
+        if (!$this->hasher->isPasswordValid($user, $data['currentPassword'])) {
+            return $this->json(['error' => 'Le mot de passe actuel est incorrect.'], Response::HTTP_UNAUTHORIZED);
+        }
+        if (strlen($data['newPassword']) < 8) {
+            return $this->json(['error' => 'Le nouveau mot de passe doit contenir au moins 8 caractères.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $user->setPassword($this->hasher->hashPassword($user, $data['newPassword']));
+        $this->em->flush();
+
+        return $this->json(['message' => 'Mot de passe modifié.']);
+    }
+
     // ── Helper ─────────────────────────────────────────────────────────────────
 
     private function serializeUser(Utilisateur $user): array

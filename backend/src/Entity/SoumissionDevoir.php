@@ -19,9 +19,6 @@ class SoumissionDevoir
     #[ORM\Column(length: 255)]
     private ?string $fichier = null;
 
-    #[ORM\Column(name: 'nom_fichier_original', length: 255, nullable: true)]
-    private ?string $nomFichierOriginal = null;
-
     #[ORM\Column]
     private \DateTimeImmutable $dateDepot;
 
@@ -51,8 +48,6 @@ class SoumissionDevoir
 
     public function getFichier(): ?string { return $this->fichier; }
     public function setFichier(string $fichier): static { $this->fichier = $fichier; return $this; }
-    public function getNomFichierOriginal(): ?string { return $this->nomFichierOriginal; }
-    public function setNomFichierOriginal(?string $nomFichierOriginal): static { $this->nomFichierOriginal = $nomFichierOriginal; return $this; }
 
     public function getDateDepot(): \DateTimeImmutable { return $this->dateDepot; }
     public function isEnRetard(): bool { return $this->enRetard; }

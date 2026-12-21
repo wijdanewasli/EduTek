@@ -321,6 +321,19 @@ export type Quiz = {
   minutes: number;
   date: string;
   published: boolean;
+  targetClasses?: { id: number; name: string }[];
+  attempts?: {
+    id: string;
+    student?: string;
+    score: number | null;
+    submittedAt: string | null;
+    answers?: Record<string, string>;
+  }[];
+  myAttempt?: {
+    score: number | null;
+    submittedAt: string | null;
+    answers?: Record<string, string>;
+  };
   questions: {
     id?: string;
     text: string;

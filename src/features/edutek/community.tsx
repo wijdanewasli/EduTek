@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { Plus, Send, Download, FileText, Paperclip, FolderOpen, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +9,7 @@ import type { Role } from "./domain";
 import { downloadReport } from "./export";
 import { toast } from "sonner";
 import { createAnnouncement, deleteAnnouncement, sendMessage } from "@/lib/communications-api";
+import { changePassword } from "@/lib/api";
 export function Announcements({ role }: { role: Role }) {
   const s = useEduTek();
   const [open, setOpen] = useState(false);
@@ -402,10 +402,34 @@ export function Resources({ role }: { role: Role }) {
 }
 export function Settings() {
   const s = useEduTek();
-  const { i18n } = useTranslation();
   const [name, setName] = useState(s.profile.name);
   const [email, setEmail] = useState(s.profile.email);
   const [notifications, setNotifications] = useState(s.profile.notifications);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  async function submitPasswordChange(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast.error("Les nouveaux mots de passe ne correspondent pas.");
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      toast.success("Mot de passe modifié.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Impossible de modifier le mot de passe.");
+    } finally {
+      setSavingPassword(false);
+    }
+  }
   return (
     <>
       <PageTitle title="Paramètres" subtitle="Votre profil et vos préférences." />
@@ -425,14 +449,6 @@ export function Settings() {
           <Input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         <h2 className="border-b pb-3 pt-3 text-lg font-semibold">Préférences</h2>
-        <Field label="Langue de navigation">
-          <Select
-            label="Langue"
-            value={i18n.language === "ar" ? "العربية" : "Français"}
-            onChange={(v) => i18n.changeLanguage(v === "العربية" ? "ar" : "fr")}
-            options={["Français", "العربية"]}
-          />
-        </Field>
         <div className="flex items-center justify-between">
           <label htmlFor="notifications" className="text-sm">
             Notifications pédagogiques
@@ -442,6 +458,41 @@ export function Settings() {
         <Button type="submit">
           <Save />
           Enregistrer
+        </Button>
+      </form>
+      <form className="mt-10 max-w-xl space-y-4 border-t pt-6" onSubmit={submitPasswordChange}>
+        <h2 className="text-lg font-semibold">Modifier le mot de passe</h2>
+        <Field label="Mot de passe actuel">
+          <Input
+            type="password"
+            autoComplete="current-password"
+            required
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+          />
+        </Field>
+        <Field label="Nouveau mot de passe">
+          <Input
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+        </Field>
+        <Field label="Confirmer le nouveau mot de passe">
+          <Input
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+          />
+        </Field>
+        <Button type="submit" disabled={savingPassword}>
+          {savingPassword ? "Modification…" : "Modifier le mot de passe"}
         </Button>
       </form>
     </>

@@ -4,10 +4,13 @@ import {
   Download,
   Check,
   Users,
+  RefreshCw,
   ChevronLeft,
   ChevronRight,
   CalendarDays,
   Paperclip,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,14 +19,22 @@ import { useEduTek } from "./store";
 import { weightedAverage, type Role, type AttendanceStatus } from "./domain";
 import { downloadReport, downloadCsv } from "./export";
 import { toast } from "sonner";
-import { assignStudentToClass, createClass } from "@/lib/classes-api";
+import {
+  assignStudentToClass,
+  createClass,
+  deleteClass,
+  removeStudentFromClass,
+  updateClass,
+} from "@/lib/classes-api";
 import { fetchPresences, justifyAbsence, saveAttendance } from "@/lib/presences-api";
 import type { Seance } from "@/lib/seances-api";
+import { createNote, fetchGrades, fetchNoteOptions, fetchNoteRows, type NoteOptions } from "@/lib/grades-api";
 export function Classes({ role }: { role: Role }) {
   const s = useEduTek();
   const [selectedId, setSelectedId] = useState("");
   const [assignOpen, setAssignOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingClass, setEditingClass] = useState(false);
   const [studentId, setStudentId] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -37,22 +48,38 @@ export function Classes({ role }: { role: Role }) {
     e.preventDefault();
     setSaving(true);
     try {
-      const created = await createClass({
+      const input = {
         code: code.trim(),
         nom: name.trim(),
         niveau: Number(level),
         filiereId: Number(departmentId),
         anneeId: Number(yearId),
-      });
-      s.setClasses((items) => [...items, created]);
-      s.setOrganisations((items) => ({ ...items, classes: [...items.classes, created.name] }));
-      setSelectedId(String(created.id));
+      };
+      const saved = editingClass && selected
+        ? await updateClass(selected.id, input)
+        : await createClass(input);
+      s.setClasses((items) => editingClass
+        ? items.map((item) => item.id === saved.id ? saved : item)
+        : [...items, saved]);
+      if (editingClass) {
+        s.setPeople((items) => items.map((person) =>
+          person.classId === saved.id ? { ...person, group: saved.name } : person,
+        ));
+      }
+      s.setOrganisations((items) => ({
+        ...items,
+        classes: editingClass
+          ? items.classes.map((item) => item === selected?.name ? saved.name : item)
+          : [...items.classes, saved.name],
+      }));
+      setSelectedId(String(saved.id));
       setCreateOpen(false);
+      setEditingClass(false);
       setCode("");
       setName("");
-      toast.success("Classe créée et enregistrée");
+      toast.success(editingClass ? "Classe modifiée" : "Classe créée et enregistrée");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Impossible de créer la classe");
+      toast.error(error instanceof Error ? error.message : "Impossible d’enregistrer la classe");
     } finally {
       setSaving(false);
     }
@@ -80,6 +107,37 @@ export function Classes({ role }: { role: Role }) {
       setSaving(false);
     }
   }
+  async function removeStudent(student: (typeof students)[number]) {
+    if (!selected || !window.confirm(`Retirer ${student.name} de la classe ${selected.name} ?`)) return;
+    try {
+      const updated = await removeStudentFromClass(selected.id, Number(student.id));
+      s.setClasses((items) => items.map((item) => item.id === updated.id ? updated : item));
+      s.setPeople((items) => items.map((person) =>
+        person.id === student.id ? { ...person, group: "", classId: null } : person,
+      ));
+      toast.success("Étudiant retiré de la classe");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Impossible de retirer l’étudiant");
+    }
+  }
+  async function removeClass() {
+    if (!selected || !window.confirm(`Supprimer la classe ${selected.name} ? Les étudiants seront désaffectés.`)) return;
+    try {
+      await deleteClass(selected.id);
+      s.setClasses((items) => items.filter((item) => item.id !== selected.id));
+      s.setPeople((items) => items.map((person) =>
+        person.classId === selected.id ? { ...person, group: "", classId: null } : person,
+      ));
+      s.setOrganisations((items) => ({
+        ...items,
+        classes: items.classes.filter((item) => item !== selected.name),
+      }));
+      setSelectedId("");
+      toast.success("Classe supprimée");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Impossible de supprimer la classe");
+    }
+  }
   return (
     <>
       <PageTitle
@@ -89,6 +147,7 @@ export function Classes({ role }: { role: Role }) {
           role === "admin" && (
             <Button
               onClick={() => {
+                setEditingClass(false);
                 setDepartmentId(String(s.departments[0]?.id ?? ""));
                 setYearId(String(s.academicYears[0]?.id ?? ""));
                 setCreateOpen(true);
@@ -129,15 +188,31 @@ export function Classes({ role }: { role: Role }) {
           )}
         </div>
         {role === "admin" && selected && (
-          <Button onClick={() => setAssignOpen(true)}>
-            <Plus />
-            Affecter un étudiant
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => {
+              setEditingClass(true);
+              setCode(selected.code);
+              setName(selected.name);
+              setLevel(String(selected.level));
+              setDepartmentId(String(selected.departmentId));
+              setYearId(String(selected.yearId));
+              setCreateOpen(true);
+            }}>
+              <Pencil /> Modifier la classe
+            </Button>
+            <Button variant="outline" onClick={removeClass}>
+              <Trash2 /> Supprimer la classe
+            </Button>
+            <Button onClick={() => setAssignOpen(true)}>
+              <Plus />
+              Affecter un étudiant
+            </Button>
+          </div>
         )}
       </div>
       {selected && (
         <>
-          <Table headers={["Étudiant", "Email", "Statut"]}>
+          <Table headers={role === "admin" ? ["Étudiant", "Email", "Statut", "Actions"] : ["Étudiant", "Email", "Statut"]}>
             {students.map((p) => (
               <tr key={p.id}>
                 <td className="font-medium">{p.name}</td>
@@ -147,6 +222,13 @@ export function Classes({ role }: { role: Role }) {
                     {p.active ? "Actif" : "Inactif"}
                   </Status>
                 </td>
+                {role === "admin" && (
+                  <td>
+                    <Button variant="ghost" size="icon" aria-label={`Retirer ${p.name} de la classe`} onClick={() => removeStudent(p)}>
+                      <Trash2 />
+                    </Button>
+                  </td>
+                )}
               </tr>
             ))}
           </Table>
@@ -181,7 +263,7 @@ export function Classes({ role }: { role: Role }) {
           >
             <option value="">Sélectionner</option>
             {s.people
-              .filter((p) => p.role === "etudiant" && !p.deleted)
+              .filter((p) => p.role === "etudiant" && !p.deleted && !p.classId)
               .map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} · {p.group || "Sans classe"}
@@ -192,10 +274,10 @@ export function Classes({ role }: { role: Role }) {
         <p className="text-sm text-muted-foreground">Classe : {selected?.name}</p>
       </ModalForm>
       <ModalForm
-        title="Créer une classe"
+        title={editingClass ? "Modifier une classe" : "Créer une classe"}
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        submit={saving ? "Création…" : "Créer la classe"}
+        submit={saving ? "Enregistrement…" : editingClass ? "Enregistrer" : "Créer la classe"}
         onSubmit={saveClass}
       >
         <Field label="Code de classe">
@@ -533,11 +615,58 @@ function TeacherAttendance() {
 
 export function Grades({ role }: { role: Role }) {
   const s = useEduTek();
+  const { setGrades, setNoteRows } = s;
   const [open, setOpen] = useState(false);
-  const [subject, setSubject] = useState("Algorithmique");
+  const [noteOptions, setNoteOptions] = useState<NoteOptions | null>(null);
+  const [studentId, setStudentId] = useState("");
+  const [subjectId, setSubjectId] = useState("");
   const [score, setScore] = useState("15");
-  const [coefficient, setCoefficient] = useState("1");
+  const [refreshing, setRefreshing] = useState(false);
   const average = weightedAverage(s.grades);
+  useEffect(() => {
+    if (role === "enseignant") {
+      Promise.all([fetchNoteOptions(), fetchNoteRows()])
+        .then(([options, rows]) => {
+          setNoteOptions(options);
+          setNoteRows(rows);
+          const initialStudent = options.etudiants[0];
+          const initialSubjects = options.matieres.filter((item) =>
+            initialStudent?.matiereIds.includes(item.id),
+          );
+          setStudentId(String(initialStudent?.id ?? ""));
+          setSubjectId(String(initialSubjects[0]?.id ?? ""));
+        })
+        .catch((error: unknown) => {
+          toast.error(error instanceof Error ? error.message : "Impossible de charger les notes.");
+        });
+    } else if (role === "etudiant") {
+      fetchGrades()
+        .then(setGrades)
+        .catch((error: unknown) => {
+          toast.error(error instanceof Error ? error.message : "Impossible de charger vos notes.");
+        });
+    }
+  }, [role, setGrades, setNoteRows]);
+  const selectedStudent = noteOptions?.etudiants.find((item) => String(item.id) === studentId);
+  const availableNoteSubjects = noteOptions?.matieres.filter((item) =>
+    selectedStudent?.matiereIds.includes(item.id),
+  ) ?? [];
+  const selectedSubject = availableNoteSubjects.find((item) => String(item.id) === subjectId);
+  async function refreshNotes() {
+    setRefreshing(true);
+    try {
+      if (role === "enseignant") {
+        setNoteRows(await fetchNoteRows());
+      } else if (role === "etudiant") {
+        setGrades(await fetchGrades());
+      }
+      toast.success("Notes actualisées.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Impossible d’actualiser les notes.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
   return (
     <>
       <PageTitle
@@ -545,80 +674,156 @@ export function Grades({ role }: { role: Role }) {
         subtitle={
           role === "etudiant"
             ? "Votre bulletin et vos résultats du semestre."
-            : "Évaluation et suivi des résultats · Sarah Ben Ali"
+            : "Évaluation et suivi des résultats de vos étudiants."
         }
         action={
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() =>
-                downloadReport("Bulletin Sarah Ben Ali", [
-                  ...s.grades.map(
-                    (g) => `${g.subject} : ${g.score}/20 - coefficient ${g.coefficient}`,
-                  ),
-                  `Moyenne ponderee : ${average}/20`,
-                ])
-              }
-            >
-              <Download />
-              Bulletin PDF
-            </Button>
+            {(role === "etudiant" || role === "enseignant") && (
+              <Button variant="outline" disabled={refreshing} onClick={() => void refreshNotes()}>
+                <RefreshCw />Actualiser
+              </Button>
+            )}
+            {role === "etudiant" && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  downloadReport("Bulletin", [
+                    ...s.grades.map(
+                      (g) => `${g.subject} : ${g.score}/20 - coefficient ${g.coefficient}`,
+                    ),
+                    `Moyenne ponderee : ${average}/20`,
+                  ])
+                }
+              >
+                <Download />Bulletin PDF
+              </Button>
+            )}
             {role === "enseignant" && (
-              <Button onClick={() => setOpen(true)}>
-                <Plus />
-                Saisir une note
+              <Button disabled={!noteOptions?.etudiants.length || !noteOptions?.matieres.length} onClick={() => setOpen(true)}>
+                <Plus />Saisir une note
               </Button>
             )}
           </div>
         }
       />
-      <div className="mb-8 flex flex-wrap items-center gap-6 border-y py-7">
-        <div>
-          <p className="text-xs text-muted-foreground">Moyenne générale pondérée</p>
-          <p className="mt-2 font-display text-4xl font-semibold text-primary">
-            {average.toLocaleString("fr-FR")}{" "}
-            <span className="text-lg text-muted-foreground">/ 20</span>
-          </p>
+      {role === "etudiant" ? (
+        <div className="mb-8 flex flex-wrap items-center gap-6 border-y py-7">
+          <div>
+            <p className="text-xs text-muted-foreground">Moyenne générale pondérée</p>
+            <p className="mt-2 font-display text-4xl font-semibold text-primary">
+              {average.toLocaleString("fr-FR")}{" "}
+              <span className="text-lg text-muted-foreground">/ 20</span>
+            </p>
+          </div>
+          <Status tone={average >= 10 ? "accent" : "primary"}>
+            {average >= 10 ? "Semestre validé" : "En cours de validation"}
+          </Status>
         </div>
-        <Status tone="accent">
-          {average >= 10 ? "Semestre validé" : "En cours de validation"}
-        </Status>
-      </div>
-      <Table headers={["Matière", "Note / 20", "Coefficient", "Résultat"]}>
-        {s.grades.map((g, i) => (
-          <tr key={i}>
-            <td className="font-semibold">{g.subject}</td>
-            <td>{g.score}</td>
-            <td>{g.coefficient}</td>
-            <td>
-              <Status tone={g.score >= 10 ? "accent" : "destructive"}>
-                {g.score >= 10 ? "Validé" : "À améliorer"}
-              </Status>
-            </td>
-          </tr>
-        ))}
-      </Table>
+      ) : (
+        <p className="mb-5 text-sm text-muted-foreground">
+          {s.noteRows.length} note{s.noteRows.length === 1 ? "" : "s"} enregistrée{s.noteRows.length === 1 ? "" : "s"}
+        </p>
+      )}
+      {role === "enseignant" ? (
+        s.noteRows.length ? (
+          <Table headers={["Étudiant", "Matière", "Note / 20", "Coefficient", "Date"]}>
+            {s.noteRows.map((row) => (
+              <tr key={row.id}>
+                <td className="font-semibold">{row.student}</td>
+                <td>{row.subject}</td>
+                <td>{row.score}</td>
+                <td>{row.coefficient}</td>
+                <td>{new Date(row.date).toLocaleDateString("fr-FR")}</td>
+              </tr>
+            ))}
+          </Table>
+        ) : (
+          <Empty text="Aucune note n’a encore été enregistrée pour vos étudiants." />
+        )
+      ) : (
+        s.grades.length ? (
+          <Table headers={["Matière", "Note / 20", "Coefficient", "Résultat"]}>
+            {s.grades.map((g, i) => (
+              <tr key={i}>
+                <td className="font-semibold">{g.subject}</td>
+                <td>{g.score}</td>
+                <td>{g.coefficient}</td>
+                <td>
+                  <Status tone={g.score >= 10 ? "accent" : "destructive"}>
+                    {g.score >= 10 ? "Validé" : "À améliorer"}
+                  </Status>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        ) : (
+          <Empty text="Aucune note n’a encore été publiée." />
+        )
+      )}
       <ModalForm
         title="Saisir une note"
         open={open}
         onClose={() => setOpen(false)}
         onSubmit={(e) => {
           e.preventDefault();
-          s.setGrades((p) => [
-            ...p,
-            { subject, score: Number(score), coefficient: Number(coefficient) },
-          ]);
-          setOpen(false);
-          toast.success("Note enregistrée");
+          const student = noteOptions?.etudiants.find((item) => String(item.id) === studentId);
+          const subject = availableNoteSubjects.find((item) => String(item.id) === subjectId);
+          if (!student || !subject) {
+            toast.error("Sélectionnez un étudiant et une matière valides.");
+            return;
+          }
+          createNote({
+            etudiantId: student.id,
+            matiereId: subject.id,
+            score: Number(score),
+            coefficient: subject.coefficient,
+          })
+            .then((note) => {
+              s.setNoteRows((rows) => [note, ...rows]);
+              setOpen(false);
+              toast.success("Note enregistrée.");
+            })
+            .catch((error: unknown) => {
+              toast.error(error instanceof Error ? error.message : "Impossible d’enregistrer la note.");
+            });
         }}
       >
+        <Field label="Étudiant">
+          <select
+            aria-label="Étudiant"
+            className="h-10 rounded-md border bg-card px-3 text-sm"
+            required
+            value={studentId}
+            onChange={(event) => {
+              const nextStudentId = event.target.value;
+              const nextStudent = noteOptions?.etudiants.find(
+                (item) => String(item.id) === nextStudentId,
+              );
+              setStudentId(nextStudentId);
+              if (!nextStudent?.matiereIds.includes(Number(subjectId))) {
+                setSubjectId(String(nextStudent?.matiereIds[0] ?? ""));
+              }
+            }}
+          >
+            {noteOptions?.etudiants.map((student) => (
+              <option key={student.id} value={student.id}>
+                {student.prenom} {student.nom} · {student.classe}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label="Matière">
-          <Select
-            label="Matière"
-            value={subject}
-            onChange={setSubject}
-            options={s.organisations.matieres}
-          />
+          <select
+            aria-label="Matière"
+            className="h-10 rounded-md border bg-card px-3 text-sm"
+            required
+            value={subjectId}
+            onChange={(event) => setSubjectId(event.target.value)}
+          >
+            {availableNoteSubjects.map((item) => (
+              <option key={item.id} value={item.id}>{item.intitule}</option>
+            ))}
+          </select>
         </Field>
         <Field label="Note / 20">
           <Input
@@ -631,16 +836,9 @@ export function Grades({ role }: { role: Role }) {
             onChange={(e) => setScore(e.target.value)}
           />
         </Field>
-        <Field label="Coefficient">
-          <Input
-            type="number"
-            min={1}
-            max={10}
-            required
-            value={coefficient}
-            onChange={(e) => setCoefficient(e.target.value)}
-          />
-        </Field>
+        <p className="text-xs text-muted-foreground">
+          Coefficient de la matière : {selectedSubject?.coefficient ?? "—"}
+        </p>
       </ModalForm>
     </>
   );

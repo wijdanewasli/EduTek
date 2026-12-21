@@ -24,6 +24,10 @@ class Note
     #[ORM\JoinColumn(name: 'annee_id', referencedColumnName: 'id', onDelete: 'RESTRICT')]
     private AnneeAcademique $annee;
 
+    #[ORM\ManyToOne(targetEntity: SoumissionDevoir::class)]
+    #[ORM\JoinColumn(name: 'soumission_devoir_id', referencedColumnName: 'id', nullable: true, unique: true, onDelete: 'SET NULL')]
+    private ?SoumissionDevoir $soumissionDevoir = null;
+
     #[ORM\Column(type: 'decimal', precision: 5, scale: 2)]
     private string $score;
 
@@ -53,6 +57,8 @@ class Note
 
     public function getAnnee(): AnneeAcademique { return $this->annee; }
     public function setAnnee(AnneeAcademique $annee): static { $this->annee = $annee; return $this; }
+    public function getSoumissionDevoir(): ?SoumissionDevoir { return $this->soumissionDevoir; }
+    public function setSoumissionDevoir(?SoumissionDevoir $soumissionDevoir): static { $this->soumissionDevoir = $soumissionDevoir; return $this; }
 
     public function getScore(): string { return $this->score; }
     public function setScore(string $score): static { $this->score = $score; return $this; }

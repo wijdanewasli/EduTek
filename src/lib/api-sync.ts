@@ -3,7 +3,8 @@ import algorithmImage from "@/assets/algorithmique.jpg";
 import databaseImage from "@/assets/database.jpg";
 import { getToken } from "@/lib/api";
 import { fetchAssignments } from "@/lib/assignments-api";
-import { fetchClasses, fetchClassOptions } from "@/lib/classes-api";
+import { fetchClasses } from "@/lib/classes-api";
+import { fetchOrganisation } from "@/lib/organisation-api";
 import { fetchAnnouncements, fetchMessageContacts, fetchMessages } from "@/lib/communications-api";
 import { fetchCertifications } from "@/lib/certifications-api";
 import { fetchCourses } from "@/lib/courses-api";
@@ -90,17 +91,18 @@ export function useApiSync(user: SessionUser | null, set: Setters) {
       .catch((error: unknown) => reportSyncError("les messages", error));
 
     if (user.role === "admin") {
-      fetchClassOptions()
-        .then(({ departments, years }) => {
-          set.setDepartments(departments);
-          set.setAcademicYears(years);
+      fetchOrganisation()
+        .then(({ filieres, matieres, annees }) => {
+          set.setDepartments(filieres.map((filiere) => ({ id: filiere.id, name: filiere.intitule })));
+          set.setAcademicYears(annees.map((annee) => ({ id: annee.id, name: annee.libelle })));
           set.setOrganisations((current) => ({
             ...current,
-            filieres: departments.map((department) => department.name),
-            annees: years.map((year) => year.name),
+            filieres: filieres.map((filiere) => filiere.intitule),
+            matieres: matieres.map((matiere) => matiere.intitule),
+            annees: annees.map((annee) => annee.libelle),
           }));
         })
-        .catch((error: unknown) => reportSyncError("les filières et années scolaires", error));
+        .catch((error: unknown) => reportSyncError("l’organisation pédagogique", error));
     }
 
     if (user.role === "etudiant") {

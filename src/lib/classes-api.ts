@@ -73,6 +73,21 @@ export async function createClass(input: CreateClassInput): Promise<AcademicClas
   return mapClass(classe);
 }
 
+export async function updateClass(
+  classId: number,
+  input: CreateClassInput,
+): Promise<AcademicClass> {
+  const { classe } = await api<{ classe: ApiClass }>(`/api/classes/${classId}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+  return mapClass(classe);
+}
+
+export async function deleteClass(classId: number): Promise<void> {
+  await api(`/api/classes/${classId}`, { method: "DELETE" });
+}
+
 export async function assignStudentToClass(
   classId: number,
   studentId: number,
@@ -81,5 +96,16 @@ export async function assignStudentToClass(
     method: "POST",
     body: JSON.stringify({ etudiantId: studentId }),
   });
+  return mapClass(classe);
+}
+
+export async function removeStudentFromClass(
+  classId: number,
+  studentId: number,
+): Promise<AcademicClass> {
+  const { classe } = await api<{ classe: ApiClass }>(
+    `/api/classes/${classId}/etudiants/${studentId}`,
+    { method: "DELETE" },
+  );
   return mapClass(classe);
 }

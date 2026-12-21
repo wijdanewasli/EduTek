@@ -78,6 +78,8 @@ class PresenceController extends AbstractController
     }
 
     // ── POST /api/presences ────────────────────────────────────────────────────
+    // Body: { "seanceId": "...", "date": "YYYY-MM-DD",
+    //         "lignes": [ { "etudiantId": 12, "statut": "ABSENT", "motif": null }, ... ] }
 
     #[Route('', name: 'presences_create', methods: ['POST'])]
     public function create(#[CurrentUser] Utilisateur $user, Request $request): JsonResponse
@@ -88,8 +90,11 @@ class PresenceController extends AbstractController
 
         $data = json_decode($request->getContent(), true);
 
-        if (empty($data['seanceId']) || empty($data['date']) || empty($data['lignes'])) {
+        if (!is_array($data) || empty($data['seanceId']) || empty($data['date']) || empty($data['lignes'])) {
             return $this->json(['error' => 'seanceId, date et lignes sont requis.'], Response::HTTP_BAD_REQUEST);
+        }
+        if (!is_array($data['lignes']) || !array_is_list($data['lignes'])) {
+            return $this->json(['error' => 'lignes doit être une liste.'], Response::HTTP_BAD_REQUEST);
         }
 
         $seance = $this->em->getRepository(Seance::class)->find($data['seanceId']);
@@ -97,19 +102,27 @@ class PresenceController extends AbstractController
             return $this->json(['error' => 'Séance introuvable.'], Response::HTTP_NOT_FOUND);
         }
 
-        if ($seance->getEnseignant() !== $user) {
+        if ($seance->getEnseignant()->getId() !== $user->getId()) {
             return $this->json(['error' => 'Cette séance ne vous appartient pas.'], Response::HTTP_FORBIDDEN);
         }
 
-        try {
-            $date = new \DateTime($data['date']);
-        } catch (\Exception) {
-            return $this->json(['error' => 'Format de date invalide.'], Response::HTTP_BAD_REQUEST);
+        // Strict YYYY-MM-DD only (before: "tomorrow", "next monday"... were accepted)
+        $date   = \DateTime::createFromFormat('!Y-m-d', (string) $data['date']);
+        $errs   = \DateTime::getLastErrors();
+        if (!$date || ($errs && ($errs['warning_count'] || $errs['error_count']))) {
+            return $this->json(['error' => 'Format de date invalide (attendu : AAAA-MM-JJ).'], Response::HTTP_BAD_REQUEST);
+        }
+        if ($date > new \DateTime('today')) {
+            return $this->json(['error' => 'Impossible de saisir la présence pour une date future.'], Response::HTTP_BAD_REQUEST);
         }
 
         // Check if fiche already exists for this seance+date
         $fiche = $this->em->getRepository(FichePresence::class)
             ->findOneBy(['seance' => $seance, 'date' => $date]);
+
+        if ($fiche && $fiche->isCloturee()) {
+            return $this->json(['error' => 'Cette fiche de présence est clôturée.'], Response::HTTP_CONFLICT);
+        }
 
         if (!$fiche) {
             $fiche = new FichePresence();
@@ -118,23 +131,49 @@ class PresenceController extends AbstractController
             $this->em->persist($fiche);
         }
 
-        // Process each ligne: ['etudiantId' => '...', 'statut' => 'PRESENT', 'motif' => null]
         $etudiants = $this->em->getRepository(Etudiant::class);
+        $classeId  = $seance->getClasse()->getId();
         $errors    = [];
+        $saved     = 0;
+        $vus       = [];
 
-        foreach ($data['lignes'] as $ligneData) {
-            $etudiant = $etudiants->find($ligneData['etudiantId'] ?? '');
+        foreach ($data['lignes'] as $i => $ligneData) {
+            if (!is_array($ligneData) || empty($ligneData['etudiantId'])) {
+                $errors[] = "Ligne $i : etudiantId manquant.";
+                continue;
+            }
+            $etudiantId = $ligneData['etudiantId'];
+
+            // Same student twice in one request: keep the first, report the rest
+            if (isset($vus[$etudiantId])) {
+                $errors[] = "Ligne $i : étudiant $etudiantId en double.";
+                continue;
+            }
+            $vus[$etudiantId] = true;
+
+            $etudiant = $etudiants->find($etudiantId);
             if (!$etudiant) {
-                $errors[] = "Étudiant introuvable: " . ($ligneData['etudiantId'] ?? '?');
+                $errors[] = "Ligne $i : étudiant introuvable ($etudiantId).";
                 continue;
             }
 
-            $statut = StatutPresence::tryFrom($ligneData['statut'] ?? 'PRESENT') ?? StatutPresence::PRESENT;
+            // Only students of the séance's class can be marked
+            if ($etudiant->getClasse()?->getId() !== $classeId) {
+                $errors[] = "Ligne $i : l'étudiant $etudiantId n'appartient pas à la classe de cette séance.";
+                continue;
+            }
+
+            // Unknown status is an error, not a silent PRESENT
+            $statut = StatutPresence::tryFrom(strtoupper((string) ($ligneData['statut'] ?? '')));
+            if (!$statut) {
+                $errors[] = "Ligne $i : statut invalide (PRESENT, ABSENT, RETARD ou JUSTIFIE).";
+                continue;
+            }
 
             // Find or create ligne
             $ligne = null;
             foreach ($fiche->getLignes() as $l) {
-                if ($l->getEtudiant() === $etudiant) {
+                if ($l->getEtudiant()->getId() === $etudiant->getId()) {
                     $ligne = $l;
                     break;
                 }
@@ -142,13 +181,23 @@ class PresenceController extends AbstractController
 
             if (!$ligne) {
                 $ligne = new LignePresence();
-                $ligne->setFichePresence($fiche);
                 $ligne->setEtudiant($etudiant);
+                $fiche->addLigne($ligne); // also adds it to $fiche->lignes, so the response includes it
                 $this->em->persist($ligne);
             }
 
             $ligne->setStatut($statut);
-            $ligne->setMotif($ligneData['motif'] ?? null);
+            $motif = isset($ligneData['motif']) ? trim((string) $ligneData['motif']) : null;
+            $ligne->setMotif($motif !== '' ? $motif : null);
+            $saved++;
+        }
+
+        if ($saved === 0) {
+            // Nothing valid: don't create an empty fiche
+            return $this->json([
+                'error'  => 'Aucune ligne valide, rien n\'a été enregistré.',
+                'errors' => $errors,
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         $this->em->flush();
@@ -160,38 +209,27 @@ class PresenceController extends AbstractController
         ], Response::HTTP_CREATED);
     }
 
-    // ── PATCH /api/presences/{id} (justification par l'étudiant) ──────────────
+    // ── POST /api/presences/{id}/cloturer ──────────────────────────────────────
 
-    #[Route('/{id}', name: 'presences_justify', methods: ['PATCH'])]
-    public function justify(#[CurrentUser] Utilisateur $user, string $id, Request $request): JsonResponse
+    #[Route('/{id}/cloturer', name: 'presences_cloturer', methods: ['POST'])]
+    public function cloturer(#[CurrentUser] Utilisateur $user, string $id): JsonResponse
     {
-        if (!$user instanceof Etudiant) {
-            return $this->json(['error' => 'Seuls les étudiants peuvent justifier une absence.'], Response::HTTP_FORBIDDEN);
+        $fiche = $this->em->getRepository(FichePresence::class)->find($id);
+        if (!$fiche) {
+            return $this->json(['error' => 'Fiche introuvable.'], Response::HTTP_NOT_FOUND);
         }
 
-        $ligne = $this->em->getRepository(LignePresence::class)->find($id);
-        if (!$ligne || $ligne->getEtudiant() !== $user) {
-            return $this->json(['error' => 'Présence introuvable.'], Response::HTTP_NOT_FOUND);
+        $estProprietaire = $user instanceof Enseignant
+            && $fiche->getSeance()->getEnseignant()->getId() === $user->getId();
+
+        if (!$estProprietaire && !$user instanceof Administrateur) {
+            return $this->json(['error' => 'Accès non autorisé.'], Response::HTTP_FORBIDDEN);
         }
 
-        if (!in_array($ligne->getStatut(), [StatutPresence::ABSENT, StatutPresence::RETARD], true)) {
-            return $this->json(['error' => 'Seule une absence ou un retard peut être justifié.'], Response::HTTP_BAD_REQUEST);
-        }
-
-        $data  = json_decode($request->getContent(), true) ?? [];
-        $motif = trim((string) ($data['motif'] ?? ''));
-        if ($motif === '') {
-            return $this->json(['error' => 'Le motif est requis.'], Response::HTTP_BAD_REQUEST);
-        }
-
-        $ligne->setStatut(StatutPresence::JUSTIFIE);
-        $ligne->setMotif($motif);
+        $fiche->setCloturee(true);
         $this->em->flush();
 
-        return $this->json([
-            'message'  => 'Justificatif enregistré.',
-            'presence' => ['id' => $ligne->getId(), 'statut' => $ligne->getStatut()->value, 'motif' => $ligne->getMotif()],
-        ]);
+        return $this->json(['message' => 'Fiche clôturée.', 'fiche' => $this->serializeFiche($fiche)]);
     }
 
     // ── Serializer ─────────────────────────────────────────────────────────────

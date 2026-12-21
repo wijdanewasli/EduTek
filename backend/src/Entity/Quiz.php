@@ -6,6 +6,7 @@ use App\Enum\StatutQuiz;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use App\Entity\Classe;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'quiz')]
@@ -18,6 +19,13 @@ class Quiz
     #[ORM\ManyToOne(targetEntity: Cours::class, inversedBy: 'quizzes')]
     #[ORM\JoinColumn(name: 'cours_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
     private Cours $cours;
+
+    /** @var Collection<int, Classe> */
+    #[ORM\ManyToMany(targetEntity: Classe::class)]
+    #[ORM\JoinTable(name: 'quiz_classe')]
+    #[ORM\JoinColumn(name: 'quiz_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(name: 'classe_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    private Collection $classesCibles;
 
     #[ORM\Column(type: 'string', length: 200)]
     private string $titre;
@@ -42,6 +50,7 @@ class Quiz
         $this->id         = \Symfony\Component\Uid\Uuid::v4()->toRfc4122();
         $this->questions  = new ArrayCollection();
         $this->tentatives = new ArrayCollection();
+        $this->classesCibles = new ArrayCollection();
     }
 
     public function getId(): string { return $this->id; }
@@ -64,4 +73,22 @@ class Quiz
 
     public function getQuestions(): Collection { return $this->questions; }
     public function getTentatives(): Collection { return $this->tentatives; }
+    /** @return Collection<int, Classe> */
+    public function getClassesCibles(): Collection { return $this->classesCibles; }
+
+    public function ajouterClasseCible(Classe $classe): static
+    {
+        if (!$this->classesCibles->contains($classe)) {
+            $this->classesCibles->add($classe);
+        }
+
+        return $this;
+    }
+
+    public function retirerClasseCible(Classe $classe): static
+    {
+        $this->classesCibles->removeElement($classe);
+
+        return $this;
+    }
 }

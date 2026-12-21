@@ -108,3 +108,10 @@ export async function logout(): Promise<void> {
   }
   setToken(null);
 }
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await api("/api/password", {
+    method: "PATCH",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
