@@ -270,59 +270,13 @@ export type Quiz = {
     type: "QCM" | "Vrai/Faux" | "Réponse courte";
   }[];
 };
-export const initialQuizzes: Quiz[] = [
-  {
-    id: "q1",
-    title: "Les fondamentaux de l’algorithmique",
-    course: "Algorithmique",
-    minutes: 15,
-    date: "2026-10-08T10:00",
-    published: true,
-    questions: [
-      {
-        text: "Quelle structure suit le principe LIFO ?",
-        options: ["Une file", "Une pile", "Un arbre"],
-        correct: "Une pile",
-        type: "QCM",
-      },
-      {
-        text: "Une recherche binaire nécessite un tableau trié.",
-        options: ["Vrai", "Faux"],
-        correct: "Vrai",
-        type: "Vrai/Faux",
-      },
-      {
-        text: "Quel mot désigne un ensemble fini d’instructions pour résoudre un problème ?",
-        options: [],
-        correct: "algorithme",
-        type: "Réponse courte",
-      },
-    ],
-  },
-  {
-    id: "q2",
-    title: "Introduction au modèle relationnel",
-    course: "Bases de données",
-    minutes: 20,
-    date: "2026-10-13T11:00",
-    published: false,
-    questions: [
-      {
-        text: "SQL signifie Structured Query Language.",
-        options: ["Vrai", "Faux"],
-        correct: "Vrai",
-        type: "Vrai/Faux",
-      },
-    ],
-  },
-];
 function useSampleState() {
   const [role, setRole] = useState<Role>("enseignant");
   const [courses, setCourses] = useState<Course[]>([]);
   const [coursesState, setCoursesState] = useState({ loading: true, error: "" });
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [people, setPeople] = useState(initialPeople);
-  const [quizzes, setQuizzes] = useState(initialQuizzes);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [attendance, setAttendance] = useState<Record<string, AttendanceStatus>>({
     s1: "Présent",
     s2: "Présent",

@@ -16,6 +16,7 @@ import {
   fetchQuizzes,
   setQuizPublished,
   submitQuizAttempt,
+  startQuizAttempt,
   updateQuiz,
 } from '@/lib/quizzes-api';
 
@@ -89,7 +90,7 @@ export function Quizzes({ role }: { role: Role }) {
       .catch((error: unknown) => {
         if (active) toast.error(error instanceof Error ? error.message : 'Impossible de charger les classes.');
       });
-    fetchQuizzes()
+    fetchQuizzes(role === 'enseignant')
       .then((quizzes) => {
         if (active) setQuizzes(quizzes);
       })
@@ -119,10 +120,6 @@ export function Quizzes({ role }: { role: Role }) {
 
   async function createQuizFormSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (targetClassIds.length === 0) {
-      toast.error('Sélectionnez au moins une classe destinataire.');
-      return;
-    }
 
     setSavingQuiz(true);
     try {
@@ -198,7 +195,7 @@ export function Quizzes({ role }: { role: Role }) {
   async function refreshQuizzes() {
     setRefreshingQuizzes(true);
     try {
-      const quizzes = await fetchQuizzes();
+      const quizzes = await fetchQuizzes(role !== 'etudiant');
       setQuizzes(quizzes);
       setResultsFor((current) => current
         ? quizzes.find((quiz) => quiz.id === current.id) ?? null
@@ -308,7 +305,22 @@ export function Quizzes({ role }: { role: Role }) {
     return () => clearTimeout(timer);
   }, [active, finished, role, seconds, submitQuiz]);
 
-  function start(quiz: Quiz) {
+  async function start(quiz: Quiz) {
+    if (role === 'etudiant' && !quiz.myAttempt) {
+      try {
+        const attempt = await startQuizAttempt(quiz.id);
+        autoSubmitted.current = false;
+        setAnswers([]);
+        setSeconds(attempt.seconds);
+        setFinished(false);
+        setScore(null);
+        setCorrectAnswers({});
+        setActive({ ...quiz, questions: attempt.questions });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Impossible de démarrer le quiz.');
+      }
+      return;
+    }
     autoSubmitted.current = false;
     setActive(quiz);
     if (role === 'etudiant' && quiz.myAttempt) {
@@ -458,7 +470,7 @@ export function Quizzes({ role }: { role: Role }) {
                 <>
                   <Button
                     variant="outline"
-                    disabled={publishingQuizId === quiz.id || (!quiz.published && (!quiz.questions.length || !quiz.targetClasses?.length))}
+                    disabled={publishingQuizId === quiz.id || (!quiz.published && (!quiz.questions.length))}
                     onClick={() => void togglePublished(quiz)}
                   >
                     {quiz.published ? 'Dépublier' : 'Publier'}
