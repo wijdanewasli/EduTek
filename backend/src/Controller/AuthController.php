@@ -104,7 +104,12 @@ class AuthController extends AbstractController
             return $this->json(['error' => 'Le nouveau mot de passe doit contenir au moins 8 caractères.'], Response::HTTP_BAD_REQUEST);
         }
 
+        if ($data['newPassword'] === $data['currentPassword']) {
+            return $this->json(['error' => 'Le nouveau mot de passe doit être différent de l\'actuel.'], Response::HTTP_BAD_REQUEST);
+        }
+
         $user->setPassword($this->hasher->hashPassword($user, $data['newPassword']));
+        $user->setDoitChangerMotDePasse(false);
         $this->em->flush();
 
         return $this->json(['message' => 'Mot de passe modifié.']);
@@ -121,6 +126,7 @@ class AuthController extends AbstractController
             'email'  => $user->getEmail(),
             'role'   => $user->getRoles()[0],
             'actif'  => $user->isActif(),
+            'doitChangerMotDePasse' => $user->doitChangerMotDePasse(),
         ];
 
         if ($user instanceof Etudiant) {

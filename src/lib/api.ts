@@ -10,6 +10,7 @@ export type ApiUser = {
   email: string;
   role: string;
   actif: boolean;
+  doitChangerMotDePasse?: boolean;
   groupe?: string;
   numeroInscription?: string;
   classe?: string | null;

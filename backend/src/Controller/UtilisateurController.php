@@ -210,6 +210,39 @@ class UtilisateurController extends AbstractController
         return $this->json(['utilisateur' => $this->serialize($cible)]);
     }
 
+    // ── POST /api/utilisateurs/{id}/mot-de-passe : mot de passe provisoire ─────
+
+    #[Route('/{id}/mot-de-passe', name: 'users_reset_password', methods: ['POST'])]
+    public function reinitialiserMotDePasse(string $id, #[CurrentUser] Utilisateur $user): JsonResponse
+    {
+        if (!$user instanceof Administrateur) {
+            return $this->forbidden();
+        }
+        $cible = $this->em->getRepository(Utilisateur::class)->find($id);
+        if (!$cible) {
+            return $this->json(['error' => 'Utilisateur introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+        if ($cible->getId() === $user->getId()) {
+            return $this->json(['error' => 'Changez votre propre mot de passe depuis votre profil.'], Response::HTTP_CONFLICT);
+        }
+
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+        $provisoire = '';
+        for ($i = 0; $i < 12; ++$i) {
+            $provisoire .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+
+        $cible->setPassword($this->hasher->hashPassword($cible, $provisoire));
+        $cible->setDoitChangerMotDePasse(true);
+        // Les sessions ouvertes avec l'ancien mot de passe sont fermées.
+        foreach ($this->em->getRepository(\App\Entity\ApiToken::class)->findBy(['utilisateur' => $cible]) as $token) {
+            $this->em->remove($token);
+        }
+        $this->em->flush();
+
+        return $this->json(['motDePasse' => $provisoire]);
+    }
+
     #[Route('/{id}', name: 'users_delete', methods: ['DELETE'])]
     public function delete(string $id, #[CurrentUser] Utilisateur $user): JsonResponse
     {

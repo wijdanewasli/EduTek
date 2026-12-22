@@ -45,7 +45,7 @@ function Connection() {
         setError(`Ce compte n’a pas accès à l’espace ${roleNames[role]}.`);
         return;
       }
-      s.setUser({ id: String(u.id), email: u.email, role: r, name: `${u.prenom} ${u.nom}` });
+      s.setUser({ id: String(u.id), email: u.email, role: r, name: `${u.prenom} ${u.nom}`, mustChangePassword: u.doitChangerMotDePasse === true });
       s.setRole(r);
       navigate({ to: "/$role", params: { role: r } });
     } catch (err) {

@@ -46,6 +46,9 @@ abstract class Utilisateur implements UserInterface, PasswordAuthenticatedUserIn
     #[ORM\Column]
     protected bool $actif = true;
 
+    #[ORM\Column(name: 'doit_changer_mot_de_passe', options: ['default' => false])]
+    protected bool $doitChangerMotDePasse = false;
+
     #[ORM\Column(nullable: true)]
     protected ?\DateTimeImmutable $deletedAt = null;
     /** @var Collection<int, Annonce> */
@@ -83,6 +86,8 @@ protected Collection $messagesRecus;
     public function setTelephone(?string $t): static { $this->telephone = $t; return $this; }
     public function getDateCreation(): \DateTimeImmutable { return $this->dateCreation; }
     public function isActif(): bool { return $this->actif; }
+    public function doitChangerMotDePasse(): bool { return $this->doitChangerMotDePasse; }
+    public function setDoitChangerMotDePasse(bool $value): static { $this->doitChangerMotDePasse = $value; return $this; }
     public function setActif(bool $actif): static { $this->actif = $actif; return $this; }
     public function getDeletedAt(): ?\DateTimeImmutable { return $this->deletedAt; }
     public function setDeletedAt(?\DateTimeImmutable $deletedAt): static { $this->deletedAt = $deletedAt; return $this; }

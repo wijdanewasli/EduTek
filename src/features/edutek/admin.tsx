@@ -8,7 +8,7 @@ import { useEduTek, type Person } from "./store";
 import { roleNames, sectionTitles, type Role, type Section } from "./domain";
 import { downloadCsv } from "./export";
 import { toast } from "sonner";
-import { createUser, deleteUser, setUserActive, updateUser } from "@/lib/users-api";
+import { createUser, deleteUser, resetUserPassword, setUserActive, updateUser } from "@/lib/users-api";
 import {
   deleteAnnee,
   deleteFiliere,
@@ -103,6 +103,16 @@ export function Users() {
       toast.error(error instanceof Error ? error.message : "Impossible d’ajouter l’utilisateur");
     } finally {
       setSaving(false);
+    }
+  }
+
+  const [tempPassword, setTempPassword] = useState<{ name: string; value: string } | null>(null);
+  async function resetPassword(person: Person) {
+    if (!window.confirm(`Générer un mot de passe provisoire pour ${person.name} ? Ses sessions ouvertes seront fermées.`)) return;
+    try {
+      setTempPassword({ name: person.name, value: await resetUserPassword(person.id) });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Réinitialisation impossible.");
     }
   }
 
@@ -250,6 +260,12 @@ export function Users() {
                   <Pencil />
                   Modifier
                 </Button>
+                {!p.deleted && (
+                  <Button variant="outline" size="sm" onClick={() => resetPassword(p)}>
+                    <LockKeyhole />
+                    Mot de passe
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={() => toggleActive(p)}>
                   {p.deleted ? "Restaurer" : p.active ? "Désactiver" : "Activer"}
                 </Button>
@@ -270,6 +286,24 @@ export function Users() {
         ))}
       </Table>
       {!rows.length && <Empty />}
+      <ModalForm
+        title="Mot de passe provisoire"
+        open={!!tempPassword}
+        onClose={() => setTempPassword(null)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setTempPassword(null);
+        }}
+        submit="Fermer"
+      >
+        <p className="text-sm">
+          Communiquez ce mot de passe à <strong>{tempPassword?.name}</strong>. Il ne sera plus affiché ;
+          l’utilisateur devra en choisir un nouveau dès sa connexion.
+        </p>
+        <p className="select-all rounded-md bg-muted p-3 text-center font-mono text-lg tracking-wider">
+          {tempPassword?.value}
+        </p>
+      </ModalForm>
       <ModalForm
         title="Ajouter un utilisateur"
         open={open}

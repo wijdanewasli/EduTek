@@ -5,7 +5,13 @@ import type { AttendanceStatus, Role, RequestStatus } from "./domain";
 import type { Seance } from "@/lib/seances-api";
 import type { NoteRow } from "@/lib/grades-api";
 import type { AttendanceSheet, PresenceLine } from "@/lib/presences-api";
-export type SessionUser = { id: string; email: string; role: Role; name: string };
+export type SessionUser = {
+  id: string;
+  email: string;
+  role: Role;
+  name: string;
+  mustChangePassword?: boolean | undefined;
+};
 export type DocRequest = {
   id: string;
   student: string;
@@ -295,7 +301,10 @@ function useSampleState() {
     api<{ user: ApiUser }>("/api/me")
       .then(({ user: u }) => {
         const name = `${u.prenom} ${u.nom}`;
-        setUserState({ id: String(u.id), email: u.email, name, role: roleFromApi(u.role) });
+        setUserState({ id: String(u.id), email: u.email, name,
+          role: roleFromApi(u.role),
+          mustChangePassword: u.doitChangerMotDePasse === true,
+        });
       })
       .catch(expired)
       .finally(() => setReady(true));

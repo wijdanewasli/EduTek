@@ -75,6 +75,13 @@ export async function updateUser(id: string, input: UpdateUserInput): Promise<Pe
   return toPerson(response.utilisateur);
 }
 
+export async function resetUserPassword(id: string): Promise<string> {
+  const { motDePasse } = await api<{ motDePasse: string }>(`/api/utilisateurs/${id}/mot-de-passe`, {
+    method: "POST",
+  });
+  return motDePasse;
+}
+
 export async function deleteUser(id: string): Promise<Person> {
   const response = await api<UserResponse>(`/api/utilisateurs/${id}`, {
     method: "DELETE",
